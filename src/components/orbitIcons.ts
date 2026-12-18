@@ -10,6 +10,9 @@ import type { ParticleIcon } from '@/components/ui/particle-agent';
 const dot = (x: number, y: number, r: number) =>
   `M${x - r} ${y}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`;
 
+/** Aussi formée pendant la transition vers le parcours (HeroAgent.tsx). */
+export const person: ParticleIcon = [{ mode: 'fill', path: dot(12, 6.8, 5) + 'M2.5 22a9.5 8.4 0 0 1 19 0Z' }];
+
 export const orbitIcons: Record<string, readonly ParticleIcon[]> = {
   projets: [
     // Dossier
@@ -71,6 +74,6 @@ export const orbitIcons: Record<string, readonly ParticleIcon[]> = {
       { mode: 'hole', path: dot(7.5, 13.6, 1.3) + dot(12, 13.6, 1.3) + dot(16.5, 13.6, 1.3) + dot(7.5, 18, 1.3) + dot(12, 18, 1.3) },
     ],
     // Personne
-    [{ mode: 'fill', path: dot(12, 6.8, 5) + 'M2.5 22a9.5 8.4 0 0 1 19 0Z' }],
+    person,
   ],
 };

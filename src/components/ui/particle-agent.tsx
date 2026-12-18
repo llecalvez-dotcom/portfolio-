@@ -380,6 +380,9 @@ const ICON_SPEED = 0.7;
 const ICON_WHIRL = 6;
 const ICON_WHIRL_PEAK = 0.55;
 const ICON_WHIRL_END = 2.1;
+/** Seconds one set of icons takes to turn into another, and the speed it adds midway. */
+const ICON_MORPH = 0.85;
+const ICON_MORPH_WHIRL = 2;
 
 /**
  * `count` points on the visible skin of an extruded icon: its front face, the
@@ -448,6 +451,26 @@ function buildIcon(icon: ParticleIcon, count: number): Shape | null {
       ? [[x, y, 0], normalize([out[0], out[1], 1])]
       : [[x, y, Math.random()], out];
   });
+}
+
+/**
+ * The same shape with its points in reading order: upright strips of equal
+ * size, left to right, each from bottom to top. Two shapes of as many points
+ * then match place for place, so one can flow into the other.
+ */
+function inStrips({ pos, nor }: Shape): Shape {
+  const count = pos.length / 3;
+  const order = Uint32Array.from({ length: count }, (_, i) => i).sort((a, b) => pos[a * 3] - pos[b * 3]);
+  const strip = Math.ceil(Math.sqrt(count));
+  for (let i = 0; i < count; i += strip) {
+    order.subarray(i, i + strip).sort((a, b) => pos[a * 3 + 1] - pos[b * 3 + 1]);
+  }
+  const out = { pos: new Float32Array(count * 3), nor: new Float32Array(count * 3) };
+  order.forEach((from, to) => {
+    out.pos.set(pos.subarray(from * 3, from * 3 + 3), to * 3);
+    out.nor.set(nor.subarray(from * 3, from * 3 + 3), to * 3);
+  });
+  return out;
 }
 
 /* ───────────────────────────── Travel ─────────────────────────────
@@ -1797,7 +1820,8 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
     });
   }
 
-  // ICONS. One set at a time: to change set, the grains go home first.
+  // ICONS. One set at a time. While one is out, the next is made from it: each
+  // object changes shape where it is, without its grains going home.
   let iconsWanted: readonly ParticleIcon[] | null = null;
   let iconsBuilt: readonly ParticleIcon[] | null = null;
   let iconWeight = 0;
@@ -1805,12 +1829,35 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
   let orbit = 0;
   let orbitSpeed = ICON_SPEED;
 
+  /** A change of set under way: where each grain was, and where it is going. */
+  let morph: { age: number; at: Float32Array; nor: Float32Array; toAt: Float32Array; toNor: Float32Array } | null = null;
+
+  /** Icons already made, kept so that changing set never costs a frame. */
+  const made = new Map<ParticleIcon, Shape>();
+  const iconShape = (icon: ParticleIcon, size: number) => {
+    const known = made.get(icon);
+    if (known?.pos.length === size * 3) return known;
+    const shape = buildIcon(icon, size);
+    if (!shape) return null;
+    const sorted = inStrips(shape);
+    made.set(icon, sorted);
+    return sorted;
+  };
+
+  const uploadIcons = () => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, iconBuffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, iconAt.subarray(0, lent * 4));
+    gl.bindBuffer(gl.ARRAY_BUFFER, iconNorBuffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, iconNor.subarray(0, lent * 3));
+  };
+
   const buildIcons = (icons: readonly ParticleIcon[]) => {
+    morph = null;
     iconsBuilt = icons;
     iconAt.fill(-1, 0, lent * 4);
     const each = Math.floor(lent / icons.length);
     icons.forEach((icon, n) => {
-      const shape = buildIcon(icon, each);
+      const shape = iconShape(icon, each);
       if (!shape) return;
       iconNor.set(shape.nor, n * each * 3);
       for (let i = 0; i < each; i++) {
@@ -1820,10 +1867,36 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
         iconAt[at + 3] = (n + 0.5) / icons.length;
       }
     });
-    gl.bindBuffer(gl.ARRAY_BUFFER, iconBuffer);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, iconAt.subarray(0, lent * 4));
-    gl.bindBuffer(gl.ARRAY_BUFFER, iconNorBuffer);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, iconNor.subarray(0, lent * 3));
+    uploadIcons();
+  };
+
+  /** Turn the icons that are out into others, from wherever their grains are now. */
+  const morphIcons = (icons: readonly ParticleIcon[]) => {
+    const at = iconAt.slice(0, lent * 4);
+    const nor = iconNor.slice(0, lent * 3);
+    buildIcons(icons);
+    morph = { age: 0, at, nor, toAt: iconAt.slice(0, lent * 4), toNor: iconNor.slice(0, lent * 3) };
+    advanceMorph(0);
+  };
+
+  const advanceMorph = (dt: number) => {
+    if (!morph) return;
+    morph.age += dt;
+    const { age, at, nor, toAt, toNor } = morph;
+    for (let i = 0; i < lent; i++) {
+      const a = i * 4;
+      const b = i * 3;
+      // Each grain in its own time. One that has no place in either set is not drawn out.
+      const t = at[a + 3] < 0 || toAt[a + 3] < 0 ? 1 : smooth(0, 1, (age / ICON_MORPH) * 1.4 - seed[b + 1] * 0.4);
+      // Midway the object swells and loosens, then closes into its new shape.
+      const loose = 4 * t * (1 - t);
+      for (let j = 0; j < 4; j++) iconAt[a + j] = at[a + j] + (toAt[a + j] - at[a + j]) * t;
+      for (let j = 0; j < 3; j++) iconNor[b + j] = nor[b + j] + (toNor[b + j] - nor[b + j]) * t;
+      iconAt[a] += loose * (iconAt[a] * 0.15 + (seed[b] - 0.5) * 0.22);
+      iconAt[a + 1] += loose * (iconAt[a + 1] * 0.15 + (seed[b + 2] - 0.5) * 0.22);
+    }
+    uploadIcons();
+    if (age >= ICON_MORPH) morph = null;
   };
 
   // TRAVEL. `fadeAt` is when the text is written, or when the trip is cut short.
@@ -1897,13 +1970,15 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
 
   const step = (dt: number) => {
     advanceTrip(dt);
-    if (iconsWanted && iconsWanted !== iconsBuilt && iconWeight < 0.03) buildIcons(iconsWanted);
-    const iconsOut = iconsWanted !== null && iconsWanted === iconsBuilt;
+    advanceMorph(dt);
+    if (iconsWanted && iconsWanted !== iconsBuilt) (iconWeight < 0.03 ? buildIcons : morphIcons)(iconsWanted);
+    const iconsOut = iconsWanted !== null;
     iconWeight += ((iconsOut ? 1 : 0) - iconWeight) * Math.min(1, dt * (iconsOut ? 3 : 6));
     // They speed up as they leave the body, whirl round it, then settle.
     iconAge = iconsOut ? iconAge + dt : 0;
     const whirl = smooth(0, ICON_WHIRL_PEAK, iconAge) * smooth(ICON_WHIRL_END, ICON_WHIRL_PEAK, iconAge);
-    orbitSpeed += (ICON_SPEED + ICON_WHIRL * whirl - orbitSpeed) * Math.min(1, dt * 14);
+    const turning = morph ? ICON_MORPH_WHIRL * Math.sin((Math.PI * morph.age) / ICON_MORPH) : 0;
+    orbitSpeed += (ICON_SPEED + Math.max(ICON_WHIRL * whirl, turning) - orbitSpeed) * Math.min(1, dt * 14);
     orbit = (orbit + orbitSpeed * dt) % (Math.PI * 2);
 
     if (phase === "word" && (wordAge += dt) > (wordIndex ? GREETING_NEXT : GREETING_FIRST)) {

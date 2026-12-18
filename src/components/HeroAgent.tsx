@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ParticleAgent, type ParticleAgentHandle, type ParticleAgentState, type ParticleIcon } from '@/components/ui/particle-agent';
-import { orbitIcons } from './orbitIcons';
+import { orbitIcons, person } from './orbitIcons';
 
 const GREETING = ['Bonjour', 'Hello'];
 
@@ -10,11 +10,14 @@ const GREETING = ['Bonjour', 'Hello'];
  */
 const TRIPS: Record<string, { icon: ParticleIcon; target: string; panel?: string }> = {
   projets: { icon: orbitIcons.projets[0], target: '#projets .poster-name', panel: '.poster' },
+  parcours: { icon: person, target: '#titre-parcours' },
   contact: { icon: orbitIcons.contact[0], target: '#contact .email' },
 };
 /** Début et fin du défilement, en secondes après le clic. */
 const SCROLL_START = 0.3;
 const SCROLL_END = 1.4;
+/** Le temps de passer d'un bouton à l'autre sans que les icônes se rangent, en ms. */
+const LEAVE_DELAY = 200;
 
 /** Le thème est porté par `data-theme` sur <html> (voir Layout.astro). */
 function watchTheme(onChange: () => void) {
@@ -75,14 +78,24 @@ export default function HeroAgent() {
       agent.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }));
     }, { signal });
 
+    let active: HTMLElement | undefined;
+    let leaving = 0;
+    signal.addEventListener('abort', () => clearTimeout(leaving));
     for (const link of hero.querySelectorAll<HTMLElement>('[data-agent-state]')) {
       const enter = () => {
+        clearTimeout(leaving);
+        active = link;
         setState(link.dataset.agentState as ParticleAgentState);
         setIcons(orbitIcons[link.dataset.agentIcons ?? '']);
       };
       const leave = () => {
-        setState('idle');
-        setIcons(undefined);
+        if (active !== link) return;
+        clearTimeout(leaving);
+        leaving = window.setTimeout(() => {
+          active = undefined;
+          setState('idle');
+          setIcons(undefined);
+        }, LEAVE_DELAY);
       };
       link.addEventListener('pointerenter', (event) => {
         if (event.pointerType !== 'touch') enter();
