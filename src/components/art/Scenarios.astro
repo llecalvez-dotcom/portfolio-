@@ -1,0 +1,27 @@
+---
+interface Props { description: string; }
+const { description } = Astro.props;
+const trajectories = [36, 166, 298];
+---
+<svg viewBox="0 0 500 342" role="img" aria-label={description} fill="none" stroke="currentColor">
+  {trajectories.map((y) =>
+    <g>
+      {Array.from({ length: 10 }, (_, i) => {
+        const shift = (i - 4.5) * 7.6;
+        return (
+          <path
+            d={`M-12 ${211+2.8*shift} C60 ${211+2.8*shift} 68 ${117+shift} 144 ${117+shift} S207 194 255 194 C336 194 351 ${y+shift} 462 ${y+shift} H510`}
+            stroke-width="3.1"
+          />
+        );
+      })}
+    </g>
+  )}
+</svg>
+
+<style>
+  svg { width: 100%; }
+  g { transition: transform 380ms ease; transform-origin: 255px 194px; }
+  :global(.poster:is(:hover, :focus-within)) g:first-child { transform: skewY(-2deg); }
+  :global(.poster:is(:hover, :focus-within)) g:last-child { transform: skewY(2deg); }
+</style>

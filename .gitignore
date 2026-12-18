@@ -1,0 +1,13 @@
+node_modules/
+.astro/
+dist/
+.env
+.env.*
+!.env.example
+.DS_Store
+tmp/
+captures/
+*.log
+
+# Supports fournis pour la rédaction, à conserver uniquement en local.
+/*.pdf

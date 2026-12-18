@@ -1,0 +1,77 @@
+---
+interface Props { deck: string; slides: string[]; }
+const { deck, slides } = Astro.props;
+---
+<div class="carousel" role="group" aria-roledescription="carrousel" aria-label="Diapositives">
+  <ol tabindex="0">
+    {slides.map((alt, index) =>
+      <li><img src={`${deck}/${String(index + 1).padStart(2, '0')}.webp`} alt={alt} width="1600" height="900" loading={index ? 'lazy' : 'eager'} decoding="async" /></li>
+    )}
+  </ol>
+  <div class="controls">
+    <button type="button" data-step="-1" aria-label="Diapo précédente" disabled>←</button>
+    <span aria-live="polite"><output>1</output> / {slides.length}</span>
+    <button type="button" data-step="1" aria-label="Diapo suivante">→</button>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll('.carousel').forEach((carousel) => {
+    const track = carousel.querySelector('ol')!;
+    const output = carousel.querySelector('output')!;
+    const [previous, next] = carousel.querySelectorAll('button');
+    const last = track.children.length - 1;
+    let index = 0;
+
+    const show = (value: number) => {
+      index = Math.max(0, Math.min(last, value));
+      output.textContent = String(index + 1);
+      previous.disabled = index === 0;
+      next.disabled = index === last;
+    };
+    const go = (value: number) => {
+      show(value);
+      track.scrollTo({ left: index * track.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    };
+
+    previous.addEventListener('click', () => go(index - 1));
+    next.addEventListener('click', () => go(index + 1));
+    track.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      go(index + (event.key === 'ArrowRight' ? 1 : -1));
+    });
+    // Suit le balayage au doigt ou au trackpad.
+    track.addEventListener('scrollend', () => show(Math.round(track.scrollLeft / track.clientWidth)));
+  });
+</script>
+
+<style>
+  ol {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    border: 1px solid var(--color-rule);
+  }
+  ol:focus-visible { outline: 3px solid currentColor; outline-offset: 5px; }
+  li { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+  img { display: block; width: 100%; height: auto; }
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+    font-variant-numeric: tabular-nums;
+  }
+  button {
+    width: 3rem;
+    height: 3rem;
+    border: 1px solid var(--color-ink);
+    border-radius: 50%;
+  }
+  button:not(:disabled):hover { background: var(--color-ink); color: var(--color-paper); }
+  button:disabled { opacity: 0.3; cursor: default; }
+</style>

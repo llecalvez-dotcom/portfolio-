@@ -1,0 +1,68 @@
+---
+import SiteHeader from '../components/SiteHeader.astro';
+import Contact from '../components/Contact.astro';
+import { profile } from '../config';
+import '../styles/global.css';
+import latinFont from '@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2?url';
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const person = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: profile.name,
+  url: Astro.site?.href,
+  email: `mailto:${profile.email}`,
+  affiliation: { '@type': 'EducationalOrganization', name: 'Eugenia School' },
+  sameAs: [profile.links.GitHub, profile.links.LinkedIn].filter(Boolean),
+};
+---
+
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      // Avant le premier affichage : le choix du visiteur, sinon le réglage du système.
+      (function () {
+        function apply() {
+          var saved = null;
+          try { saved = localStorage.getItem('theme'); } catch (error) {}
+          var system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          document.documentElement.dataset.theme = saved === 'dark' || saved === 'light' ? saved : system;
+        }
+        apply();
+        // Page restaurée par le bouton Retour, ou thème changé dans un autre onglet.
+        addEventListener('pageshow', apply);
+        addEventListener('storage', apply);
+      })();
+    </script>
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/ll.svg" />
+    <link rel="preload" href={latinFont} as="font" type="font/woff2" crossorigin="anonymous" />
+    <link rel="canonical" href={canonical} />
+    <link rel="alternate" hreflang="fr" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:site_name" content={profile.name} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <script type="application/ld+json" set:html={JSON.stringify(person)} />
+  </head>
+  <body>
+    <a href="#contenu" class="skip-link">Aller au contenu</a>
+    <SiteHeader />
+    <main id="contenu" class="wrap" tabindex="-1">
+      <slot />
+    </main>
+    <Contact />
+  </body>
+</html>

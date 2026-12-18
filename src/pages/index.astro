@@ -1,0 +1,184 @@
+---
+import Layout from '../layouts/Layout.astro';
+import ProjectList from '../components/ProjectList.astro';
+import Poster from '../components/Poster.astro';
+import HeroAgent from '../components/HeroAgent';
+import { projectsFor } from '../projects';
+
+const projects = await projectsFor('fr');
+const featured = projects.filter(({ data }) => data.poster);
+const others = projects.filter(({ data }) => !data.poster);
+const experience = [
+  {
+    name: 'Loon',
+    url: 'https://loonagnecy.com',
+    role: 'Freelance · 2 ans',
+    description: 'Je crée des agents IA, des automatisations et des sites web.',
+  },
+  {
+    name: 'Chanel',
+    role: 'Stage RH · 3 mois',
+    description: 'J’ai mis en place des automatisations pour faire circuler les données entre les fournisseurs et la maison mère.',
+  },
+  {
+    name: 'Eugenia School',
+    role: 'Formation en cours',
+  },
+];
+---
+
+<Layout
+  title="Léon Le Calvez — Alternance en Applied AI Engineering"
+  description="Étudiant à Eugenia School et freelance depuis 2 ans, je cherche une alternance en Applied AI Engineering. Découvrez mes projets et mon parcours."
+>
+  <div class="intro" data-hero>
+    <script is:inline>
+      // « Bonjour », « Hello » : l'introduction se joue à l'arrivée ou au rechargement, pas en revenant d'une page du site.
+      (function (hero) {
+        var entry = performance.getEntriesByType('navigation')[0];
+        var type = entry ? entry.type : 'navigate';
+        var internal = document.referrer.indexOf(location.origin + '/') === 0;
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches || location.hash) return;
+        if (type === 'back_forward' || (type === 'navigate' && internal)) return;
+        hero.dataset.intro = 'pending';
+        // Si l'animation ne démarre pas, les textes s'affichent quand même.
+        setTimeout(function () {
+          if (hero.dataset.intro === 'pending') hero.removeAttribute('data-intro');
+        }, 4000);
+      })(document.currentScript.parentElement);
+    </script>
+    <h1 class="side">Je construis des agents IA <span>utiles, fiables et sécurisés.</span></h1>
+    <div class="figure" aria-hidden="true"><HeroAgent client:only="react" /></div>
+    <div class="side pitch">
+      <p>Étudiant à Eugenia School et freelance depuis 2 ans, je cherche une <strong>alternance en <span lang="en">Applied AI Engineering</span></strong> pour la prochaine année scolaire.</p>
+      <div class="actions flex flex-wrap gap-3">
+        <a class="primary" href="#projets" data-agent-state="idle" data-agent-icons="projets">Voir les projets</a>
+        <a href="#contact" data-agent-state="listening" data-agent-icons="contact">Me contacter</a>
+      </div>
+    </div>
+  </div>
+
+  <section id="projets" aria-labelledby="phares">
+    <h2 class="sr-only" id="phares">Projets phares</h2>
+    <div class="wall">
+      {featured.map(project => <Poster project={project} />)}
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="autres">
+    <h2 class="heading" id="autres">Autres projets</h2>
+    <ProjectList projects={others} />
+  </section>
+
+  <section class="section" id="parcours" aria-labelledby="titre-parcours">
+    <h2 class="heading" id="titre-parcours">Parcours</h2>
+    <ul class="divide-y divide-rule border-y border-rule">
+      {experience.map(({ name, url, role, description }) =>
+        <li class="index-row">
+          <h3>{url ? <a class="text-link" href={url}>{name}</a> : name}</h3>
+          <span class="text-muted">{role}</span>
+          {description && <p class="text-muted">{description}</p>}
+        </li>
+      )}
+    </ul>
+  </section>
+</Layout>
+
+<style>
+  .intro {
+    --pad: clamp(1.5rem, 4vw, 4.6rem);
+    position: relative;
+    isolation: isolate;
+    padding-block: var(--pad);
+    text-align: center;
+  }
+  /* La hero se fond dans la page : pas de filet sous l'en-tête. */
+  :global(body:has(.intro) .masthead) { border-color: transparent; }
+  .side { position: relative; z-index: 1; }
+  /* Pendant une transition, les billes passent au-dessus de toute la page. */
+  .intro[data-travel] { z-index: 10; }
+  .intro[data-travel] .figure { mask-image: none; }
+  .figure {
+    position: relative;
+    height: clamp(19rem, 62vw, 32rem);
+    /* D'un bord à l'autre de la fenêtre, en s'effaçant en haut et en bas. */
+    margin-inline: calc(50% - 50vw);
+    mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent);
+  }
+  h1 {
+    font-size: clamp(2.75rem, 7.24vw, 4.75rem);
+    line-height: 1;
+    letter-spacing: -0.041em;
+    font-weight: 700;
+    text-wrap: balance;
+  }
+  h1 span { display: block; }
+  .pitch p {
+    max-width: 46ch;
+    margin-inline: auto;
+    color: var(--color-muted);
+    text-wrap: balance;
+  }
+  .pitch strong { color: var(--color-ink); }
+  .actions { margin-top: clamp(1.5rem, 2.6vw, 2.5rem); justify-content: center; }
+  .actions a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.15rem;
+    padding-inline: clamp(1.15rem, 1.9vw, 2rem);
+    border: 1px solid var(--color-ink);
+    border-radius: 0.22rem;
+    font-size: 1rem;
+    font-weight: 580;
+    letter-spacing: -0.025em;
+    transition: color 160ms ease, background-color 160ms ease;
+    outline-color: var(--color-ink);
+  }
+  .actions .primary, .actions a:not(.primary):hover { background: var(--color-ink); color: var(--color-paper); }
+  .actions .primary:hover { color: var(--color-ink); background: var(--color-paper); }
+  /* La figure occupe le centre ; ses épaules font 0,71 fois la hauteur du bloc. */
+  @media (min-width: 68rem) {
+    .intro {
+      --height: clamp(32rem, min(100svh - clamp(4.625rem, 6.7vw, 6.5rem), 48vw), 52rem);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) calc(var(--height) * 0.78) minmax(0, 1fr);
+      align-items: center;
+      height: var(--height);
+      padding-block: 0;
+      text-align: left;
+    }
+    .figure { position: absolute; inset: 0 calc(50% - 50vw); height: auto; margin: 0; }
+    .side { transition: opacity 900ms ease 350ms, translate 900ms cubic-bezier(0.2, 0.65, 0.25, 1) 350ms; }
+    h1 { font-size: clamp(2.6rem, 4vw, 4.1rem); margin-left: -0.028em; }
+    .pitch { grid-column: 3; justify-self: end; }
+    .pitch p { margin: 0; max-width: 34ch; }
+    .actions { justify-content: start; }
+    .actions a { padding-inline: 1.25rem; }
+    .intro[data-intro] .side { opacity: 0; translate: 0 1rem; pointer-events: none; transition: none; }
+  }
+  .wall {
+    display: grid;
+    gap: var(--poster-gap);
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .wall > :global(article:nth-child(4n + 2)),
+  .wall > :global(article:nth-child(4n + 5)) { grid-column: span 7; }
+  .wall > :global(article:nth-child(4n + 3)),
+  .wall > :global(article:nth-child(4n + 4)) { grid-column: span 5; }
+  .wall > :global(article:first-child),
+  .wall > :global(article:nth-child(even):last-child) { grid-column: 1 / -1; }
+  .section { margin-top: var(--section-gap); }
+  .heading { margin-bottom: clamp(1.5rem, 3.2vw, 3.5rem); }
+  @media (max-width: 51.99rem) {
+    .wall { display: flex; flex-direction: column; }
+  }
+  @media (max-width: 39.99rem) {
+    h1 { font-size: clamp(2.625rem, 11.85vw, 3.35rem); line-height: 1.04; letter-spacing: -0.044em; }
+    h1 span { display: inline; }
+    .actions a { font-size: 0.9375rem; min-height: 3rem; }
+  }
+  @media (max-width: 30rem) {
+    .actions a { flex: auto; }
+  }
+</style>

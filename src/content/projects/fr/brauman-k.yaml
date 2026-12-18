@@ -1,0 +1,21 @@
+order: 2
+title: Brauman & K
+category: hackathon
+label: Hackathon · Eugenia School
+role: Chef de projet
+summary: Quatre agents IA pour passer du premier rendez‑vous à une sélection argumentée de logements.
+poster:
+  background: '#5A1F33'
+  ink: '#C9A875'
+  art: agents
+  agents: [BK_Profil, BK_Recherche, BK_Reco, BK_Chef]
+  alt: BK_Profil analyse le premier rendez-vous, BK_Recherche interroge les lots et BK_Reco classe et explique les recommandations. BK_Chef orchestre et contrôle.
+slides:
+  - Comprendre le client, au-delà des critères. Un CRM immobilier qui transforme le premier rendez-vous en recommandations avant le second.
+  - 'Notre base de données : 80 457 lots neufs, 7 688 programmes neufs, 10 329 bâtiments neufs et 319 promoteurs.'
+  - 'Des données vérifiables : chaque lot est tracé par son identifiant, sa source, son statut et sa date.'
+  - 'Pas un CRM de plus, un outil d’aide à la décision commerciale : centraliser, comprendre, recommander.'
+  - 'Quatre agents, une décision humaine : BK_Profil, BK_Recherche et BK_Reco, coordonnés par BK_Chef.'
+  - 'Une recommandation explicable : conforme, vrai projet, à valider ou écartée. Le conseiller garde la décision finale.'
+  - 'Prochaine étape : élargir la couverture. Sur 319 promoteurs identifiés, 17 sont sans données exploitables.'
+  - 'Notre ambition : mieux comprendre, mieux recommander, mieux vendre.'

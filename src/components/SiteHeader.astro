@@ -1,0 +1,150 @@
+---
+import { profile } from '../config';
+
+const navigation = [
+  { href: '/#projets', label: 'Projets' },
+  { href: '/#parcours', label: 'À propos' },
+  { href: '#contact', label: 'Contact' },
+];
+---
+
+<header class="wrap masthead flex items-center justify-between border-b border-rule" id="haut">
+  <a class="identity inline-flex items-center" href="/" aria-label={`${profile.name}, accueil`}>
+    <img class="on-light" src="/ll-noir.svg" width="36" height="32" alt="" />
+    <img class="on-dark" src="/ll-blanc.svg" width="36" height="32" alt="" />
+    {profile.name}
+  </a>
+  <button type="button" class="menu" popovertarget="navigation">
+    Menu <span aria-hidden="true"></span>
+  </button>
+  <nav id="navigation" popover="auto" aria-label="Navigation principale">
+    {navigation.map(({ href, label }) => <a href={href}>{label}</a>)}
+  </nav>
+  <button type="button" class="theme" aria-label="Changer de thème">
+    <svg class="on-light" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
+    <svg class="on-dark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></svg>
+  </button>
+</header>
+
+<script>
+  const menu = document.getElementById('navigation');
+  menu?.addEventListener('click', (event) => {
+    if (event.target instanceof HTMLAnchorElement && menu.matches(':popover-open')) {
+      menu.hidePopover();
+    }
+  });
+
+  document.querySelector('.theme')?.addEventListener('click', () => {
+    const root = document.documentElement;
+    const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = theme;
+    // Sans stockage (navigation privée stricte), le choix vaut pour la page.
+    try { localStorage.setItem('theme', theme); } catch {}
+  });
+</script>
+
+<style>
+  .masthead {
+    --header-height: clamp(4.625rem, 6.7vw, 6.5rem);
+    min-height: var(--header-height);
+  }
+
+  .on-dark, :global([data-theme='dark']) .on-light { display: none; }
+  :global([data-theme='dark']) .on-dark { display: block; }
+
+  .theme {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-left: clamp(1rem, 1.8vw, 2.2rem);
+    margin-right: -0.7rem;
+  }
+  .theme svg {
+    width: 1.35rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .identity {
+    gap: 0.72rem;
+    font-size: clamp(1.125rem, 1.6vw, 1.5rem);
+    letter-spacing: -0.045em;
+    font-weight: 720;
+  }
+
+  .identity img { width: 1.5em; }
+
+  .menu, nav {
+    font-size: 1rem;
+    font-weight: 540;
+    letter-spacing: -0.025em;
+    color: var(--color-ink);
+  }
+
+  nav {
+    position: static;
+    display: flex;
+    align-items: center;
+    gap: clamp(2rem, 3.2vw, 3.8rem);
+    margin: 0 0 0 auto;
+    padding: 0;
+    color: var(--color-ink);
+    background: var(--color-paper);
+  }
+
+  nav a, .menu {
+    min-height: 2.75rem;
+    align-content: center;
+  }
+
+  nav a:is(:hover, :focus-visible) {
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+
+  .menu { display: none; }
+
+  @media (max-width: 39.99rem) {
+    .masthead { --nav-row: 3.75rem; }
+    .masthead:has(:popover-open) { margin-bottom: calc(var(--nav-row) * 3); }
+    .theme { margin: 0 0.5rem 0 auto; }
+    .menu { order: 1; display: flex; align-items: center; gap: 0.65rem; }
+    .menu span, .menu span::after {
+      display: block;
+      width: 1.1rem;
+      height: 2px;
+      background: currentColor;
+    }
+    .menu span { position: relative; top: -3px; }
+    .menu span::after { content: ''; position: absolute; top: 6px; }
+    .masthead:has(:popover-open) .menu span {
+      top: 0;
+      transform: rotate(45deg);
+    }
+    .masthead:has(:popover-open) .menu span::after {
+      top: 0;
+      transform: rotate(90deg);
+    }
+
+    nav {
+      display: none;
+      position: absolute;
+      inset: var(--header-height) 0 auto;
+      width: 100%;
+      margin: 0;
+      padding: 0 var(--gutter);
+    }
+    nav:popover-open { display: block; }
+    nav a {
+      display: block;
+      width: 100%;
+      min-height: var(--nav-row);
+      font-size: 1.375rem;
+      border-bottom: 1px solid var(--color-rule);
+    }
+  }
+</style>

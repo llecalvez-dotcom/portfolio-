@@ -1,0 +1,10 @@
+order: 4
+title: Serveur MCP pour CRM
+category: school
+label: Projet de cours
+summary: Un même serveur pour relier plusieurs assistants IA à un CRM.
+poster:
+  background: '#D9D2FF'
+  ink: '#241A5E'
+  art: mcp
+  diagram: [Assistant IA, Serveur MCP, CRM]

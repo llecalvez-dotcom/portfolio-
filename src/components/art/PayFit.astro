@@ -1,0 +1,29 @@
+---
+import slide from '../../../payfit-slide-1.avif';
+
+interface Props { description: string; }
+const { description } = Astro.props;
+---
+<div class="slide">
+  <img
+    src={slide.src}
+    width={slide.width}
+    height={slide.height}
+    alt={description}
+    loading="lazy"
+    decoding="async"
+  />
+</div>
+
+<style>
+  .slide {
+    width: 73%;
+    margin-inline: auto;
+    /* Crop the purple frame in the layout. The AVIF itself remains untouched. */
+    clip-path: inset(1.6% 1%);
+    transform: rotate(-5deg);
+    transition: transform 320ms ease;
+  }
+  .slide img { display: block; width: 100%; }
+  :global(.poster:is(:hover, :focus-within)) .slide { transform: rotate(-2.5deg) translateY(-2%); }
+</style>

@@ -1,0 +1,60 @@
+---
+import { type Project, projectPath } from '../projects';
+
+interface Props { projects: Project[]; }
+const { projects } = Astro.props;
+---
+<ul class="divide-y divide-rule border-y border-rule">
+  {projects.map((project) => {
+    const { data } = project;
+    return <li class="index-row">
+      <h3>
+        {data.link && !data.details
+          ? <a href={data.link.url} class="text-link">{data.title}</a>
+          : data.title}
+      </h3>
+      <span class="text-muted">{data.role || data.label}</span>
+      <div class="summary">
+        {data.result
+          ? <strong>{data.result}</strong>
+          : <p>{data.summary}</p>}
+        {data.details && (
+          <details>
+            <summary>Résultats de l’étude</summary>
+            <p>{data.details}</p>
+            {data.link && <a class="text-link" href={data.link.url}>{data.link.label}</a>}
+          </details>
+        )}
+        {data.slides && <p><a class="text-link" href={projectPath(project)}>Voir la présentation</a></p>}
+      </div>
+    </li>;
+  })}
+</ul>
+
+<style>
+  .summary { color: var(--color-muted); }
+  strong {
+    color: var(--color-ink);
+    font-size: clamp(1.25rem, 1.95vw, 2rem);
+    line-height: 1.15;
+    letter-spacing: -0.045em;
+  }
+  details { margin-top: 0.6rem; }
+  summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    color: var(--color-ink);
+    font-weight: 540;
+    font-size: 1rem;
+    gap: 0.6em;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: '+'; font-size: 1.4em; font-weight: 430; line-height: 1; }
+  details[open] summary::before { content: '−'; }
+  details p { margin-block: 0.65rem; }
+  .text-link { color: var(--color-ink); }
+  @media (max-width: 57.99rem) {
+    strong { display: block; margin-top: 0.3rem; }
+  }
+</style>

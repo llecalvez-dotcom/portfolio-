@@ -1,0 +1,13 @@
+order: 3
+title: POSA
+category: product
+label: Produit · Loon · Depuis 2026
+summary: Comparer les ventes des restaurants, explorer trois scénarios de prévision et obtenir des conseils par IA.
+link:
+  url: https://posahq.com
+  label: Découvrir POSA
+poster:
+  background: '#FF6B35'
+  ink: '#111214'
+  art: sales
+  alt: Illustration des trois scénarios de prévision des ventes, sans données chiffrées.

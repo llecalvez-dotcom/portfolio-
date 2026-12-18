@@ -1,0 +1,59 @@
+---
+interface Props {
+  names: [string, string, string, string];
+  description: string;
+}
+
+const { names, description } = Astro.props;
+const arches = Array.from({length: 11}, (_, i) => {
+  const r = 99 - i * 6;
+  return `M${100-r},139V100a${r} ${r} 0 0 1 ${r*2} 0v39`;
+});
+---
+<div class="arcade" role="img" aria-label={description}>
+  {names.slice(0, 3).map((name) =>
+    <div class="agent">
+      <svg viewBox="0 0 200 140" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7">
+        {arches.map((d) => <path d={d} />)}
+      </svg>
+      <span>{name}</span>
+    </div>
+  )}
+  <svg class="connections" viewBox="0 0 660 52" preserveAspectRatio="none" fill="none" stroke="currentColor" aria-hidden="true">
+    <path d="M100 0V25H560V0M330 0V52" stroke-width="2"/>
+    {[100,330,560].map((x) => <circle cx={x} cy="5" r="4" fill="currentColor"/>)}
+  </svg>
+  <div class="orchestrator">{names[3]}</div>
+</div>
+
+<style>
+  .arcade {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0 4.5%;
+    text-align: center;
+    font-weight: 570;
+    font-size: clamp(0.75rem, 3cqw, 1.4rem);
+    letter-spacing: -0.035em;
+    line-height: 1;
+  }
+  svg { width: 100%; }
+  .agent span { display: block; padding-block: 0.52em; }
+  .connections, .orchestrator { grid-column: 1 / -1; }
+  .orchestrator { font-weight: 700; padding-top: 0.4em; }
+  .agent svg {
+    transform-origin: bottom;
+    transition: transform 320ms ease;
+  }
+  .agent:nth-child(2) svg { transition-delay: 50ms; }
+  .agent:nth-child(3) svg { transition-delay: 100ms; }
+  :global(.poster:is(:hover, :focus-within)) .agent svg { transform: scaleY(1.08); }
+  @container (max-width: 17rem) {
+    .arcade { grid-template-columns: 1fr; gap: 0.6rem; }
+    .agent { display: flex; align-items: center; gap: 6%; }
+    .agent svg { width: 24%; }
+    .connections { display: none; }
+    .orchestrator { border-top: 1px solid; padding-top: 0.7rem; }
+  }
+</style>

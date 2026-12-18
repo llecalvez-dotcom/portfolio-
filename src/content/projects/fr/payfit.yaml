@@ -1,0 +1,11 @@
+order: 5
+title: PayFit
+category: hackathon
+label: Hackathon
+role: Chef de projet
+summary: Rédiger avec l’IA des articles sur la paie et les RH en tenant compte du droit, de l’EEAT et du SEO.
+poster:
+  background: '#0F6FDE'
+  ink: '#FFFFFF'
+  art: payfit
+  alt: Écran d’accueil de la plateforme du hackathon PayFit, avec ses rubriques Agents, Simulateurs et Dashboard.

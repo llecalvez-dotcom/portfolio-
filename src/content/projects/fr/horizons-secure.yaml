@@ -1,0 +1,33 @@
+order: 1
+title: Horizons Secure
+category: hackathon
+label: Hackathon · ESSEC
+role: Chef de projet
+summary: Sécuriser les bases de données reliées à des agents IA.
+poster:
+  background: '#12372A'
+  ink: '#B9F27C'
+  art: pipeline
+study:
+  - heading: Le défi
+    paragraphs:
+      - Comment sécuriser une base de données quand plusieurs agents IA y ont accès ?
+      - J’étais chef de projet au hackathon Horizons Secure à l’ESSEC. Le cas de Vercel faisait partie des exemples étudiés.
+  - heading: La solution
+    paragraphs:
+      - Avec mon équipe, j’ai construit un pipeline de sécurité complet. Il se place entre les agents IA et les bases de données auxquelles ils se connectent.
+    diagram: [Agents IA, Pipeline de sécurité, Bases de données]
+slides:
+  - 'Trace, le copilote de réponse aux incidents pour les assistants IA d’entreprise. Track 02, équipe 10.'
+  - 'Trois incidents réels pour tromper un assistant : Vercel et Context.ai, Salesloft Drift et Salesforce, EchoLeak dans Microsoft 365 Copilot.'
+  - 'Problème : comment protéger les agents IA internes des contenus malveillants en gardant l’humain aux commandes ?'
+  - 'Architecture de la détection au confinement. Les actions réversibles sont automatiques, l’analyste décide des actions irréversibles.'
+  - 'Démonstration : tableau de bord Trace de protection des agents IA.'
+  - 'Démonstration : suite du parcours dans le tableau de bord Trace.'
+  - 'Mesures sur 40 scénarios : 90 % des attaques détectées, 5 % de fausses alertes, rapport complet en moins de 10 secondes, aucun secret lu en clair par l’IA.'
+  - 'Modèle économique : clients visés, différenciation, pilote de trois mois et étapes de déploiement.'
+  - 'Attendus remplis : une preuve de concept fonctionnelle, des mesures défensives et un humain qui garde le contrôle.'
+  - 'Annexe, pourquoi maintenant : chiffres du marché de la sécurité des agents IA.'
+  - 'Annexe, concurrence : comparaison avec les filtres de prompts, les SIEM et les copilotes SOC.'
+  - 'Annexe, modèle et mise sur le marché : offres Communauté, Pilote, Pro et Entreprise.'
+  - 'Annexe, coûts : l’IA ne travaille que lorsqu’un incident survient.'
