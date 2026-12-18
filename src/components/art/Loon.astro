@@ -1,0 +1,15 @@
+---
+/** Les deux « o » décalés du logo Loon, en anneaux. */
+const rings = Array.from({ length: 10 }, (_, i) => 62 + i * 9.6);
+const letters = [[222, 208], [388, 292]];
+---
+<svg viewBox="0 0 610 500" aria-hidden="true" fill="none" stroke="currentColor">
+  {letters.map(([x, y]) => <g>{rings.map(r => <circle cx={x} cy={y} r={r} stroke-width="3.1" />)}</g>)}
+</svg>
+
+<style>
+  svg { display: block; width: 100%; height: 100%; }
+  g { transition: transform 380ms ease; }
+  :global(.poster:is(:hover, :focus-within)) g:first-child { transform: translate(12px, 8px); }
+  :global(.poster:is(:hover, :focus-within)) g:last-child { transform: translate(-12px, -8px); }
+</style>

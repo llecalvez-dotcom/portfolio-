@@ -40,7 +40,7 @@ import { useEffect, useImperativeHandle, useRef, useSyncExternalStore, type Ref 
  * dark, glossy solid outlined in light rather than a white blob.
  */
 
-interface Shape {
+export interface Shape {
   pos: Float32Array;
   nor: Float32Array;
 }
@@ -473,38 +473,151 @@ function inStrips({ pos, nor }: Shape): Shape {
   return out;
 }
 
+// The same extruded grains, rotation and key light as the large travelling
+// icon at the end of its turn. Project once so the dock can keep that frame
+// without keeping the full-window WebGL scene running.
+export const TRAVEL_YAW = 0.3;
+export const TRAVEL_PITCH = 0.22;
+const TRAVEL_DEPTH = 0.26;
+
+/** Radius of a grain of the dock's icon, as a share of the icon's width. */
+export const DOCK_RADIUS = 0.0085;
+const DOCK_GRAINS = 5000;
+/** A number of its own for each grain, 0 to 1: the grains are in order, so nothing regular will do. */
+export const GRAIN_CHANCE = Float32Array.from({ length: DOCK_GRAINS }, Math.random);
+
+/** An icon as a solid made of `count` grains. */
+export function solidShape(icon: ParticleIcon, count: number): Shape {
+  return buildIcon(icon, count) ?? { pos: new Float32Array(count * 3), nor: new Float32Array(count * 3) };
+}
+
+/** The same for the dock, in an order that lets one icon turn into another. */
+export function travelShape(icon: ParticleIcon): Shape {
+  return inStrips(solidShape(icon, DOCK_GRAINS));
+}
+
+/**
+ * That solid as seen when turned: x, y in 0..1 and how strongly each grain
+ * shows. Without angles, as the large icon of a journey stands when it leaves.
+ */
+export function projectTravelShape({ pos, nor }: Shape, yaw = TRAVEL_YAW, pitch = TRAVEL_PITCH, out: Float32Array = new Float32Array(pos.length)) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i], y = pos[i + 1];
+    const nx = nor[i], ny = nor[i + 1];
+    let z = (0.5 - pos[i + 2]) * TRAVEL_DEPTH, nz = nor[i + 2];
+    // Seen from behind, the grains of the front make the back, which has none.
+    if (nz > 0.7 && sp * ny + cp * (cy * nz - sy * nx) < 0) {
+      z = -z;
+      nz = -nz;
+    }
+    const back = -sy * x + cy * z;
+    out[i] = 0.5 + cy * x + sy * z;
+    out[i + 1] = 0.5 - (cp * y - sp * back);
+    const turned = -sy * nx + cy * nz;
+    const facing = sp * ny + cp * turned;
+    if (facing <= 0) {
+      out[i + 2] = 0;
+      continue;
+    }
+    const key = Math.max(0, -0.35 * (cy * nx + sy * nz) + 0.45 * (cp * ny - sp * turned) + 0.82 * facing);
+    const light = 0.12 + 0.5 * key + 0.45 * (1 - facing) ** 1.5;
+    // Light decides how many grains show rather than how grey they are: the
+    // icon keeps the figure's grain.
+    const own = GRAIN_CHANCE[(i / 3) % DOCK_GRAINS];
+    out[i + 2] = smooth(0, 0.12, facing) * clamp01((light - own) * 5 + 0.5);
+  }
+  return out;
+}
+
 /* ───────────────────────────── Travel ─────────────────────────────
  *
  * The figure can carry the visitor to another part of the page: all its
  * grains leave it, gather into one large icon in the middle of the window
- * while the page moves underneath, then write a text of the page exactly
- * where that text stands. The real text takes over from there.
+ * while the page moves underneath, then settle into the matching dock icon.
  *
  * Times are in seconds from the start.
  */
 const TRAVEL_GATHER = 0.85;
-const TRAVEL_WRITE = 1.1;
-const TRAVEL_WRITTEN = 1.95;
+const TRAVEL_DOCK = 1.1;
+const TRAVEL_END = 1.95;
 const TRAVEL_FADE = 0.35;
 
-/** `count` points, in window pixels, on the ink of an element's text, left to right. */
+/** Seconds the figure takes to turn into a block of the page, and to come back. */
+const FORM_TIME = 1.15;
+/** The cushion a block stands on: how far it reaches beyond the block, and how thick it is, in pixels. */
+const PUFF = 14;
+const PUFF_DEPTH = 70;
+
+/** Where a block stands, in pixels of the canvas. */
+interface Block {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * `count` points on a cushion, in order round its middle: x and y from there,
+ * in pixels and y up, then the way out of its surface. It is one smooth dome
+ * over a rounded, slightly swollen rectangle, so it has no edge to draw; the
+ * points gather where it slopes.
+ */
+function cushion(width: number, height: number, count: number): Float32Array {
+  const a = width / 2 + PUFF;
+  const b = height / 2 + PUFF;
+  const loose = new Float32Array(count * 5);
+  const order = new Float64Array(count);
+  for (let i = 0; i < count; ) {
+    const x = Math.random() * 2 - 1;
+    const y = Math.random() * 2 - 1;
+    const x5 = x * x * x * x * x;
+    const y5 = y * y * y * y * y;
+    if (x5 * x + y5 * y > 1) continue;
+    // Height is 1 - x^6 - y^6; its slope gives the normal.
+    const sx = (PUFF_DEPTH * 6 * x5) / a;
+    const sy = (PUFF_DEPTH * 6 * y5) / b;
+    const nz = 1 / Math.sqrt(sx * sx + sy * sy + 1);
+    if (Math.random() > Math.sqrt(1 - nz) + 0.04) continue;
+    loose.set([x * a, y * b, sx * nz, sy * nz, nz], i * 5);
+    order[i] = Math.floor((Math.atan2(y * b, x * a) + 4) * 1e5) * 2 ** 20 + i;
+    i++;
+  }
+  const out = new Float32Array(count * 5);
+  order.sort().forEach((v, i) => {
+    const from = (v % 2 ** 20) * 5;
+    out.set(loose.subarray(from, from + 5), i * 5);
+  });
+  return out;
+}
+
+/**
+ * `count` points, in window pixels, on the ink of an element, left to right:
+ * its text and its pictures, denser where they are bright.
+ */
 function textPoints(el: HTMLElement, count: number): Float32Array | null {
   const PAD = 4;
   const box = el.getBoundingClientRect();
-  const style = getComputedStyle(el);
   const sheet = document.createElement("canvas");
   sheet.width = Math.ceil(box.width) + PAD * 2;
   sheet.height = Math.ceil(box.height) + PAD * 2;
   const ctx = sheet.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
-  ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  const ascent = ctx.measureText("x").fontBoundingBoxAscent;
+  ctx.fillStyle = "#fff";
+  for (const picture of el.querySelectorAll("img")) {
+    const r = picture.getBoundingClientRect();
+    if (picture.naturalWidth) ctx.drawImage(picture, r.left - box.left + PAD, r.top - box.top + PAD, r.width, r.height);
+  }
 
   // Letter by letter, each where the browser has put it: line breaks, kerning
   // and letter spacing all come for free.
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const { fontWeight, fontSize, fontFamily } = getComputedStyle(node.parentElement ?? el);
+    ctx.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+    const ascent = ctx.measureText("x").fontBoundingBoxAscent;
     let at = 0;
     for (const letter of node.textContent ?? "") {
       range.setStart(node, at);
@@ -519,7 +632,7 @@ function textPoints(el: HTMLElement, count: number): Float32Array | null {
   for (let x = 0; x < sheet.width; x++) {
     for (let y = 0; y < sheet.height; y++) {
       const i = y * sheet.width + x;
-      if (data[i * 4 + 3] > 127) ink.push(i);
+      if (data[i * 4 + 3] > 127 && data[i * 4] > Math.random() * 254) ink.push(i);
     }
   }
   if (!ink.length) return null;
@@ -616,7 +729,7 @@ attribute vec3 aPos;
 attribute vec3 aNor;
 attribute vec3 aSeed;
 attribute float aKind;  // 0: the surface. 1: an eye. 2: a halo ring. 3: an arm. 4: a hand.
-attribute vec3 aArm;    // limbs only. x: how far along (0 shoulder..1 hand, or along a line/ring), y: around or across, z: which arm (0 right, 1 left)
+attribute vec3 aArm;    // limbs: along, around, side. Surface: dock x, y and brightness, or zero.
 attribute vec4 aIcon;   // grains lent to an icon. xy: where on it, z: how deep, w: its place on the orbit, 0..1; below 0 for the rest
 attribute vec3 aIconNor;
 attribute vec4 aBig;    // travelling. xyz: place on the large icon, as aIcon; w: x of its normal
@@ -624,6 +737,7 @@ attribute vec4 aFar;    // travelling. xy: y and z of that normal; zw: place in 
 
 uniform vec2 uCenter;
 uniform vec2 uScale;
+uniform vec4 uDock;     // centre and width in shape units, scroll progress
 uniform float uSize;
 uniform float uTime;
 
@@ -669,16 +783,20 @@ uniform float uDpr;
 uniform float uDensity; // light per grain; less when the figure is drawn small
 uniform float uIcons;   // 1 while some of the body's grains are out as icons
 uniform float uOrbit;   // how far round the figure they have gone, in radians
-uniform vec4 uTravel;   // x: gathered into the large icon, y: gone on to the text, z: faded out, w: the icon's yaw
+uniform vec4 uTravel;   // x: gathered into the large icon, y: formed a contact card, z: faded out, w: the icon's yaw
 uniform vec3 uBig;      // the large icon: its centre, and its width
-uniform vec4 uPanel;    // the coloured block the text stands on: left, top, right, bottom (y up)
+uniform vec4 uPanel;    // the poster beneath the moving grains: left, top, right, bottom (y up)
 uniform float uPanelOn;
-uniform vec3 uFarInk;   // the text's colour
+uniform vec3 uFarInk;   // the poster's ink
 uniform float uWord;    // 1 while the surface's grains spell the greeting
+uniform float uWordAge; // seconds since that word began to form
+uniform float uForm;    // 1 while the figure is, or is becoming, a block of the page
+uniform vec2 uLean;     // how far the light on the block has moved from its usual place
+uniform mediump float uInk; // 1 when drawn in white, 0 in black
 
 varying float vAlpha;
 varying vec3 vColor;
-varying vec4 vFarInk;   // rgb: the text's colour, a: how much of it this grain wears
+varying vec4 vFarInk;   // rgb: the poster's ink, a: how much of it this grain wears
 
 const float CAMERA = 5.0;
 const float CHIN = ${BUST_LIFT.toFixed(3)};
@@ -1092,6 +1210,16 @@ void main() {
   p = mix(p, limbP, isLimb);
   n = mix(n, mix(tubeN, knotDir, isHand), isLimb);
 
+  // THE GREETING is elastic. Each word stretches and springs back as it lands,
+  // a ripple running through it from left to right, then never quite settles.
+  float wordOn = uWord * surface;
+  float landed = max(uWordAge - 0.3 - (aPos.x + 1.4) * 0.13, 0.0);
+  float spring = exp(-2.3 * landed) * sin(9.5 * landed);
+  float swing = uTime * 3.6 - aPos.x * 1.9;
+  float bob = sin(swing) + 0.3 * sin(swing * 2.0 + 0.6);
+  p.y = p.y * (1.0 + wordOn * (0.05 * bob + 0.2 * spring)) + wordOn * (0.03 * bob + 0.08 * spring);
+  p.x *= 1.0 - wordOn * (0.012 * sin(uTime * 3.6) + 0.05 * spring);
+
   // ICONS. Some of the body's grains leave it, each in its own time, and
   // gather into solid objects circling the figure. The circle is tipped
   // toward the viewer: it passes low in front of the chest and high behind the
@@ -1118,8 +1246,8 @@ void main() {
   float leave = surface * smoothstep(0.0, 1.0, clamp(uTravel.x * 1.5 - iconTurn * 0.5, 0.0, 1.0));
   float landTurn = fract(aSeed.x * 5.3 + aSeed.z);
   float land = surface * smoothstep(0.0, 1.0, clamp(uTravel.y * 1.5 - landTurn * 0.5, 0.0, 1.0));
-  vec2 bigSpin = vec2(uTravel.w, 0.22);
-  vec3 bigP = vec3(uBig.xy, 0.0) + turn(vec3(aBig.xy, (0.5 - aBig.z) * 0.26) * uBig.z, bigSpin);
+  vec2 bigSpin = vec2(uTravel.w, ${TRAVEL_PITCH});
+  vec3 bigP = vec3(uBig.xy, 0.0) + turn(vec3(aBig.xy, (0.5 - aBig.z) * ${TRAVEL_DEPTH}) * uBig.z, bigSpin);
   vec3 bigN = turn(vec3(aBig.w, aFar.xy), bigSpin);
   float rush = 4.0 * leave * (1.0 - leave);
   vec2 fromBig = p.xy - uBig.xy;
@@ -1210,14 +1338,36 @@ void main() {
   hugP = mix(hugP, scanP, scanW);
   screen = mix(screen, hugP, hugW);
 
-  // TRAVEL, second leg: from the icon to the text, flat on the window.
-  screen = mix(screen, aFar.zw, land) + 4.0 * land * (1.0 - land) * (aSeed.xy - 0.5) * 0.5;
+  // FORM: half the grains write the block's text, the other half are the
+  // cushion it stands on. There aFar.x is 1, aFar.y how far round they are, and
+  // aBig the way out of the surface. The cushion quivers a little.
+  float isEdge = uForm * aFar.x;
+  vec2 spot = aFar.zw + isEdge * (aBig.xy * uPx * 3.5 * sin(uTime * 1.8 - aFar.y * 12.566) + drift.xy * uPx * 0.3);
+  screen = mix(screen, spot, land) + 4.0 * land * (1.0 - land) * (aSeed.xy - 0.5) * 0.5;
 
   // POINTER. Particles part around the cursor and light up near it.
   vec2 away = screen - uPointer.xy;
   float near = exp(-dot(away, away) * 14.0) * uPointer.z * (1.0 - isLimb);
   screen += normalize(away + 0.0001) * near * 0.09;
 
+  // Scrolling sends the bust to the dock. A link sends the big icon
+  // there instead. Both land on exactly the grains the button will draw.
+  float dockDot = surface * step(0.001, aArm.x);
+  float journey = 0.0;
+  if (uDock.w > 0.0) {
+    float delay = 0.32 * iconTurn + 0.12 * clamp(0.5 - (screen.x - uBig.x * leave), 0.0, 1.0);
+    journey = smoothstep(delay, delay + 0.56, uDock.w);
+    vec2 end = uDock.xy + (aArm.xy - 0.5) * vec2(1.0, -1.0) * uDock.z * dockDot;
+    float arc = 4.0 * journey * (1.0 - journey);
+    // On wide screens pass below the text. When the copy sits below the
+    // figure instead, head for the right margin first, then turn down.
+    float bend = smoothstep(0.0, 0.7, journey);
+    float narrow = 1.0 - smoothstep(1.95, 2.50, uDock.x);
+    vec2 spread = (aSeed.xy - 0.5) * vec2(0.50, 0.56 - 0.42 * bend) + drift.xy * 0.05;
+    screen.x = mix(screen.x, end.x, mix(journey, 1.0, narrow * bend));
+    screen.y = mix(screen.y, end.y, mix(journey, 1.0, (1.0 - narrow) * bend));
+    screen += arc * (spread + vec2(0.0, mix(-0.30, 0.58, narrow)));
+  }
   gl_Position = vec4(uCenter + screen * uScale, 0.0, 1.0);
 
   // LIGHTING. A black, glossy solid: nearly dark where the surface faces the
@@ -1323,13 +1473,19 @@ void main() {
   light *= 1.0 - mix(inside * uOccOn.x * (1.0 - hugW), deep * armC.z, isLimb);
 
   // TRAVEL: the icon is lit like the small ones, the text is flat light. Over
-  // the coloured block the grains wear the text's colour, so they always show.
+  // the coloured block the grains wear the poster's ink, so they always show.
   float bigKey = max(dot(bigN, normalize(vec3(-0.35, 0.45, 0.82))), 0.0);
   float twinkle = 0.85 + 0.15 * sin(uTime * 1.3 + aSeed.x * 40.0);
   light = mix(light, smoothstep(0.0, 0.12, bigN.z) * (0.2 + 0.85 * bigKey) * twinkle, leave);
-  light = mix(light, twinkle, land) * (1.0 - uTravel.z);
+  // The cushion is one swollen volume lit from above-left. White grains
+  // gather in its light, black ones in its shade; toward the middle, under the
+  // text, there are almost none.
+  vec3 lamp = normalize(vec3(uLean + vec2(-0.5, 0.8), 0.55));
+  float turned = dot(aBig.xyz, lamp) - lamp.z;
+  float edgeLight = 0.02 + 0.85 * pow(1.0 - clamp(aBig.z, 0.0, 1.0), 1.2) + mix(1.0, 1.5, uInk) * pow(max(mix(-turned, turned, uInk), 0.0), 1.3);
+  light = mix(light, twinkle * mix(1.0, edgeLight, isEdge), land) * (1.0 - uTravel.z * (1.0 - isEdge * surface));
   float onPanel = step(uPanel.x, screen.x) * step(screen.x, uPanel.z) * step(uPanel.w, screen.y) * step(screen.y, uPanel.y);
-  vFarInk = vec4(uFarInk, mix(land, onPanel, uPanelOn) * step(0.0001, uTravel.x));
+  vFarInk = vec4(uFarInk, onPanel * uPanelOn * step(0.0001, uTravel.x));
 
   vColor = mix(vec3(1.0), vec3(1.0, 0.72, 0.44), armC.y * isHand);
 
@@ -1342,6 +1498,12 @@ void main() {
   gl_PointSize = mix(bodySize, max(bodySize, fxSize), isHand * max(max(lineW, ringW), dusty));
   gl_PointSize = mix(gl_PointSize, fxSize, max(hugW, land));
   vAlpha = clamp(light, 0.0, 1.0);
+  if (uDock.w > 0.0) {
+    gl_PointSize = mix(gl_PointSize, (uDock.z / uPx) * ${DOCK_RADIUS * 3.2} * uDpr, journey * dockDot);
+    float carried = surface * step(0.74, aSeed.z) * 0.62;
+    vAlpha = mix(vAlpha, carried, smoothstep(0.14, 0.80, journey));
+    vAlpha = mix(vAlpha, dockDot * aArm.z, smoothstep(0.72, 1.0, journey)) * (1.0 - uTravel.z);
+  }
 }
 `;
 
@@ -1406,29 +1568,37 @@ const REST = { yaw: 0, pitch: 0, roll: 0, follow: 1 };
 /** The colour of the grains. The background is the page's own. */
 export type ParticleInk = "white" | "black";
 
-interface Journey {
-  icon: ParticleIcon;
-  /** The text to write, in pixels of the canvas, left to right. */
-  points: Float32Array;
-  /** Its colour, 0..1. */
-  ink: [number, number, number];
-  /** The coloured block it stands on, if any. Measured every frame. */
-  panel?: HTMLElement | null;
-  /** Every frame until the text is written, with the seconds since the start. */
-  onFrame?: (seconds: number) => void;
-  /** The text is written, or the trip was cut short: show the real one. */
+/** One way between the figure and a block of the page. */
+interface FormLeg {
+  /** The block is drawn: show the real one. */
   onArrive?: () => void;
-  /** Nothing is drawn any more. */
-  onDone?: () => void;
+  /** Nothing moves any more. */
+  onRest?: () => void;
+}
+
+interface Journey extends ParticleTravel {
+  ink: [number, number, number];
 }
 
 interface FigureEngine {
-  /** Send every grain to write a text elsewhere. False if it cannot. */
+  setDock(progress: number, target?: ParticleDock): void;
+  /** Gather into an icon and carry it to the dock. */
   travel(journey: Journey): boolean;
   /** Cut a trip short: the grains fade where they are. */
   endTravel(): void;
-  /** How many grains make the trip. */
-  readonly travellers: number;
+  /** Turn into a block of the page. `points` is its text, as `writers` places. */
+  become(points: Float32Array, block: Block, leg: FormLeg): boolean;
+  /** Turn back into the figure. */
+  resume(points: Float32Array, block: Block, leg: FormLeg): boolean;
+  /** The block has moved or changed size. */
+  reform(points: Float32Array, block: Block): void;
+  finishForm(): void;
+  /** Whether it is a block, or on its way to or from one. */
+  forming(): boolean;
+  /** Stop being a block at once, its grains left where they stand. */
+  release(): void;
+  /** How many grains write the text of a block. */
+  readonly writers: number;
   /** Cross-fade to a state. */
   setState(state: FigureState): void;
   /** Send a ring of light out from the face. `strength` 1 is a keystroke. */
@@ -1696,7 +1866,8 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
   attribute("aNor", nor, gl.STATIC_DRAW);
   attribute("aSeed", seed, gl.STATIC_DRAW);
   attribute("aKind", kind, gl.STATIC_DRAW, 1);
-  attribute("aArm", arm, gl.STATIC_DRAW);
+  const armBuffer = attribute("aArm", arm, gl.STATIC_DRAW);
+  let dockPoints: Float32Array | undefined;
   // The bust's points come in random order, so its first grains are an even
   // sample of the whole body: those are the ones the icons borrow.
   const lent = Math.floor(surface * ICON_SHARE);
@@ -1713,6 +1884,7 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
   const uniform = (name: string) => gl.getUniformLocation(program, name);
   const uCenter = uniform("uCenter");
   const uScale = uniform("uScale");
+  const uDock = uniform("uDock");
   const uSize = uniform("uSize");
   const uTime = uniform("uTime");
   const uBody = uniform("uBody");
@@ -1736,6 +1908,9 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
   const uDpr = uniform("uDpr");
   const uDensity = uniform("uDensity");
   const uWord = uniform("uWord");
+  const uWordAge = uniform("uWordAge");
+  const uForm = uniform("uForm");
+  const uLean = uniform("uLean");
   const uInk = uniform("uInk");
   const uIcons = uniform("uIcons");
   const uTravel = uniform("uTravel");
@@ -1899,65 +2074,200 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
     if (age >= ICON_MORPH) morph = null;
   };
 
-  // TRAVEL. `fadeAt` is when the text is written, or when the trip is cut short.
-  let trip: (Journey & { age: number; fadeAt: number; arrived: boolean }) | null = null;
+  // Both scroll and click navigation share one landing buffer.
+  const aimDock = (progress: number, dock: ParticleDock) => {
+    const { x, y, size, points } = dock;
+    if (dockPoints !== points) {
+      // The surface comes before the limbs and is already shuffled.
+      gl.bindBuffer(gl.ARRAY_BUFFER, armBuffer);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, points);
+      dockPoints = points;
+    }
+    const { cx, cy, unit } = frame;
+    gl.uniform4f(uDock, (x - cx) / unit, (cy - y) / unit, size / unit, progress);
+  };
+
+  let trip: (Journey & { age: number; interruptedAt?: number }) | null = null;
 
   const travel = (journey: Journey) => {
-    if (reduced || trip || !frame.width) return false;
+    if (reduced || trip || form || !frame.width) return false;
     const shape = buildIcon(journey.icon, surface);
     if (!shape) return false;
-    // The text's points run left to right; hand them out in the order the
-    // grains stand on the icon, loosely, so the one flows into the other.
-    const rank = Float32Array.from({ length: surface }, (_, i) => shape.pos[i * 3] + (Math.random() - 0.5) * 0.3);
-    const order = Uint32Array.from({ length: surface }, (_, i) => i).sort((a, b) => rank[a] - rank[b]);
-    for (let n = 0; n < surface; n++) {
-      const i = order[n];
+    for (let i = 0; i < surface; i++) {
       bigAt.set(shape.pos.subarray(i * 3, i * 3 + 3), i * 4);
       bigAt[i * 4 + 3] = shape.nor[i * 3];
       farAt[i * 4] = shape.nor[i * 3 + 1];
       farAt[i * 4 + 1] = shape.nor[i * 3 + 2];
-      farAt[i * 4 + 2] = (journey.points[n * 2] - frame.cx) / frame.unit;
-      farAt[i * 4 + 3] = -(journey.points[n * 2 + 1] - frame.cy) / frame.unit;
+      farAt[i * 4 + 2] = farAt[i * 4 + 3] = 0;
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, bigBuffer);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, bigAt.subarray(0, surface * 4));
     gl.bindBuffer(gl.ARRAY_BUFFER, farBuffer);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, farAt.subarray(0, surface * 4));
-    trip = { ...journey, age: 0, fadeAt: TRAVEL_WRITTEN, arrived: false };
+    trip = { ...journey, age: 0 };
     return true;
+  };
+
+  // FORM. The figure turns into a block of the page where it stands, stays as
+  // a cushion under the real one, and turns back. `at` runs from 0, the
+  // figure, to 1, the block. The bust's points come in random order, so every
+  // third grain is an even sample of it: those write, the others make the
+  // cushion.
+  const writers = Math.ceil(surface / 3);
+  let form: (FormLeg & { at: number; fade: number; dir: 1 | -1; arrived: boolean; rested: boolean }) | null = null;
+  /** The writing grains from the figure's left to its right, loosely. */
+  let acrossBody: Uint32Array | null = null;
+  /** The cushion's grains by their angle about the figure's middle. */
+  let aroundBody: Uint32Array | null = null;
+  /** The last cushion made. */
+  let puffed: { width: number; height: number; points: Float32Array } | null = null;
+
+  /** Some grains by `key`, which lies between -4 and 4. `nth` gives the n-th of them. */
+  const ranked = (length: number, nth: (n: number) => number, key: (i: number) => number) => {
+    // Key and index in one number: sorting plain numbers costs no frame.
+    const rank = Float64Array.from({ length }, (_, n) => Math.floor((key(nth(n)) + 4) * 1e5) * 2 ** 20 + nth(n)).sort();
+    return Uint32Array.from(rank, (v) => v % 2 ** 20);
+  };
+
+  const aimForm = (points: Float32Array, block: Block) => {
+    const { cx, cy, unit } = frame;
+    acrossBody ??= ranked(writers, (n) => n * 3, (i) => target.pos[i * 3] + (Math.random() - 0.5) * 0.3);
+    aroundBody ??= ranked(surface - writers, (n) => n + Math.floor(n / 2) + 1, (i) => Math.atan2(target.pos[i * 3 + 1], target.pos[i * 3]));
+    acrossBody.forEach((grain, n) => {
+      bigAt.fill(0, grain * 4, grain * 4 + 4);
+      farAt[grain * 4] = farAt[grain * 4 + 1] = 0;
+      farAt[grain * 4 + 2] = (points[n * 2] - cx) / unit;
+      farAt[grain * 4 + 3] = -(points[n * 2 + 1] - cy) / unit;
+    });
+    const { left, top, width, height } = block;
+    if (puffed?.width !== width || puffed.height !== height) {
+      puffed = { width, height, points: cushion(width, height, surface - writers) };
+    }
+    const { points: dome } = puffed;
+    aroundBody.forEach((grain, n) => {
+      const i = grain * 4;
+      const [x, y, nx, ny, nz] = dome.subarray(n * 5, n * 5 + 5);
+      bigAt[i] = nx;
+      bigAt[i + 1] = ny;
+      bigAt[i + 2] = nz;
+      bigAt[i + 3] = 0;
+      farAt[i] = 1;
+      farAt[i + 1] = n / aroundBody!.length;
+      farAt[i + 2] = (left + width / 2 + x - cx) / unit;
+      farAt[i + 3] = -(top + height / 2 - y - cy) / unit;
+    });
+    gl.bindBuffer(gl.ARRAY_BUFFER, bigBuffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, bigAt.subarray(0, surface * 4));
+    gl.bindBuffer(gl.ARRAY_BUFFER, farBuffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, farAt.subarray(0, surface * 4));
+  };
+
+  const finishForm = () => {
+    if (!form || form.rested) return;
+    const done = form;
+    if (done.dir > 0) {
+      done.at = done.fade = 1;
+      done.rested = true;
+      if (!done.arrived) done.onArrive?.();
+      done.arrived = true;
+    } else form = null;
+    done.onRest?.();
+  };
+
+  const become = (points: Float32Array, block: Block, leg: FormLeg) => {
+    if (trip) return false;
+    // Called back on its way home, it turns round where it is.
+    if (!form) aimForm(points, block);
+    form = { at: form?.at ?? 0, fade: form?.fade ?? 0, dir: 1, arrived: false, rested: false, ...leg };
+    if (reduced) {
+      finishForm();
+      draw();
+    }
+    return true;
+  };
+
+  const resume = (points: Float32Array, block: Block, leg: FormLeg) => {
+    if (!form) return false;
+    if (form.at === 1) aimForm(points, block);
+    form = { ...form, onArrive: undefined, ...leg, dir: -1, rested: false };
+    if (reduced) {
+      finishForm();
+      draw();
+    }
+    return true;
+  };
+
+  /**
+   * Let go of the block: its grains are the figure's again, but stand where
+   * they are, so that a trip can set off from there.
+   */
+  const release = () => {
+    if (!form) return;
+    for (let i = 0; i < surface; i++) {
+      // As `land` in the shader.
+      const late = (seed[i * 3] * 5.3 + seed[i * 3 + 2]) % 1;
+      const t = smooth(0, 1, form.at * 1.5 - late * 0.5);
+      pos[i * 3] += (farAt[i * 4 + 2] - pos[i * 3]) * t;
+      pos[i * 3 + 1] += (farAt[i * 4 + 3] - pos[i * 3 + 1]) * t;
+      pos[i * 3 + 2] *= 1 - t;
+    }
+    vel.fill(0);
+    lookX = lookY = 0;
+    form = null;
+  };
+
+  const advanceForm = (dt: number) => {
+    if (!form || form.rested) return;
+    form.at = clamp01(form.at + (form.dir * dt) / FORM_TIME);
+    if (form.dir < 0) {
+      form.fade = Math.max(0, form.fade - dt / 0.15);
+      if (form.at === 0) finishForm();
+    } else if (form.at === 1) {
+      if (!form.arrived) {
+        form.arrived = true;
+        form.onArrive?.();
+      }
+      form.fade = Math.min(1, form.fade + dt / TRAVEL_FADE);
+      if (form.fade === 1) finishForm();
+    }
   };
 
   const advanceTrip = (dt: number) => {
     if (!trip) return;
     trip.age += dt;
-    if (trip.age < trip.fadeAt) trip.onFrame?.(trip.age);
-    else if (!trip.arrived) {
-      trip.arrived = true;
-      trip.onArrive?.();
-    }
-    if (trip.age < trip.fadeAt + TRAVEL_FADE) return;
+    if (trip.interruptedAt === undefined) {
+      trip.onFrame?.(trip.age);
+      if (trip.age < TRAVEL_END) return;
+    } else if (trip.age < trip.interruptedAt + TRAVEL_FADE) return;
     const { onDone } = trip;
     trip = null;
-    // Back home as loose dust: the figure gathers again when it is next seen.
-    for (let i = 0; i < count * 3; i++) pos[i] = (Math.random() - 0.5) * 6;
-    vel.fill(0);
+    gl.uniform4f(uDock, 0, 0, 0, 0);
     onDone?.();
   };
 
   const drawTrip = () => {
+    gl.uniform1f(uForm, form ? 1 : 0);
+    // The light on the cushion sways, and leans toward the cursor.
+    gl.uniform2f(
+      uLean,
+      0.12 * Math.sin(time * 0.7) + lookX * 0.5,
+      0.1 * Math.cos(time * 0.9) - lookY * 0.4,
+    );
     if (!trip) {
-      gl.uniform4f(uTravel, 0, 0, 0, 0);
+      gl.uniform4f(uTravel, 0, form?.at ?? 0, form?.fade ?? 0, 0);
       return;
     }
     const { width, height, cx, cy, unit } = frame;
-    const { age, fadeAt, ink, panel } = trip;
-    const settle = smooth(0, TRAVEL_WRITE, age);
+    const { age, interruptedAt, ink, panel, dock } = trip;
+    const elapsed = interruptedAt ?? age;
+    const settle = smooth(0, TRAVEL_DOCK, elapsed);
+    aimDock(clamp01((elapsed - TRAVEL_DOCK) / (TRAVEL_END - TRAVEL_DOCK)), dock);
     gl.uniform4f(
       uTravel,
-      clamp01(age / TRAVEL_GATHER),
-      clamp01((age - TRAVEL_WRITE) / (TRAVEL_WRITTEN - TRAVEL_WRITE)),
-      clamp01((age - fadeAt) / TRAVEL_FADE),
-      -1.1 + 1.4 * settle + 0.5 * smooth(TRAVEL_WRITE, TRAVEL_WRITTEN, age),
+      clamp01(elapsed / TRAVEL_GATHER),
+      0,
+      clamp01((age - elapsed) / TRAVEL_FADE),
+      -1.1 + (1.1 + TRAVEL_YAW) * settle,
     );
     gl.uniform3f(uBig, (width / 2 - cx) / unit, -(height / 2 - cy) / unit, Math.min(width * 0.6, height * 0.5) / unit);
     gl.uniform3f(uFarInk, ink[0], ink[1], ink[2]);
@@ -1970,6 +2280,7 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
 
   const step = (dt: number) => {
     advanceTrip(dt);
+    advanceForm(dt);
     advanceMorph(dt);
     if (iconsWanted && iconsWanted !== iconsBuilt) (iconWeight < 0.03 ? buildIcons : morphIcons)(iconsWanted);
     const iconsOut = iconsWanted !== null;
@@ -2023,7 +2334,7 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
     // The pointer, converted from viewport pixels to shape units around the
     // figure's centre. Read the rect every frame: the page can scroll.
     const { x, y } = pointer.current;
-    const on = pointer.current.on && !trip;
+    const on = pointer.current.on && !trip && (!form || form.rested);
     const rect = canvas.getBoundingClientRect();
     const ux = (x - rect.left - frame.cx) / frame.unit;
     const uy = -(y - rect.top - frame.cy) / frame.unit;
@@ -2105,6 +2416,7 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
     );
     gl.uniform1f(uRoll, (headRoll + (r?.roll ?? 0)) * (1 - wordWeight));
     gl.uniform1f(uWord, wordWeight);
+    gl.uniform1f(uWordAge, wordAge);
     gl.uniform1f(uIcons, iconWeight);
     gl.uniform1f(uOrbit, orbit);
     drawTrip();
@@ -2144,6 +2456,17 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
   watcher.observe(canvas);
 
   return {
+    setDock(progress, dock) {
+      if (progress === 1) {
+        // A deep link can skip the initial spring animation altogether.
+        // Start the return journey from a settled figure in that case too.
+        pos.set(target.pos);
+        vel.fill(0);
+      }
+      if (!dock) return gl.uniform4f(uDock, 0, 0, 0, 0);
+      aimDock(progress, dock);
+    },
+
     setState(next) {
       state = next;
       if (!reduced) return;
@@ -2172,10 +2495,26 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
     travel,
 
     endTravel() {
-      if (trip) trip.fadeAt = Math.min(trip.fadeAt, trip.age);
+      if (trip) trip.interruptedAt ??= trip.age;
     },
 
-    travellers: surface,
+    become,
+
+    resume,
+
+    reform(points, block) {
+      if (!form) return;
+      aimForm(points, block);
+      if (reduced) draw();
+    },
+
+    finishForm,
+
+    forming: () => form !== null,
+
+    release,
+
+    writers,
 
     setIcons(icons) {
       iconsWanted = icons?.length ? icons : null;
@@ -2276,19 +2615,41 @@ const UNITS_PER_SLOT = 2.25;
 export interface ParticleTravel {
   /** What the grains gather into on the way. */
   icon: ParticleIcon;
-  /** The element whose text they write. Hidden until it is written. */
-  target: HTMLElement;
-  /** How far down the page will have scrolled by then, in pixels. */
-  scroll: number;
-  /** The coloured block the text stands on, if any. */
+  /** Where the projected grains settle at the end of the journey. */
+  dock: ParticleDock;
+  /** A contrasting poster the grains pass over, if any. */
   panel?: HTMLElement | null;
   /** Every frame, with the seconds since the start: scroll the page here. */
   onFrame?: (seconds: number) => void;
   onDone?: () => void;
 }
 
+export interface ParticleForm extends FormLeg {
+  /** The element to draw: its text and pictures, on a cushion of grains. */
+  target: HTMLElement;
+}
+
+/** Button centre and width in viewport pixels, with projected x, y and brightness per grain. */
+export interface ParticleDock {
+  x: number;
+  y: number;
+  size: number;
+  points: Float32Array;
+  offsetY: number;
+}
+
 export interface ParticleAgentHandle {
-  /** Leave the figure and write a text of the page. False if it cannot. */
+  dock(progress: number, target?: ParticleDock): void;
+  /**
+   * Turn the figure into a block of the page; it stays as a cushion
+   * under it until `resume`. The caller hides and shows the rest. False if it cannot.
+   */
+  become(options: ParticleForm): boolean;
+  /** Turn that block back into the figure. */
+  resume(options: ParticleForm): boolean;
+  /** The block has moved or changed size: follow it. */
+  reform(): void;
+  /** Gather into the section icon and land on the navigation button. False if it cannot. */
   travel(options: ParticleTravel): boolean;
   /** Cut the trip short. */
   endTravel(): void;
@@ -2339,10 +2700,15 @@ export function ParticleAgent({
 }: ParticleAgentProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const slot = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const engine = useRef<FigureEngine | null>(null);
   const pointer = useRef<PointerState>({ x: 0, y: 0, on: false });
   const loudness = useRef(0);
   const travelling = useRef(false);
+  const docking = useRef(false);
+  /** The block of the page the figure is, or is becoming. */
+  const held = useRef<HTMLElement | null>(null);
+  const reform = useRef<() => void>(() => {});
   const remeasure = useRef<() => void>(() => {});
   const intro = useRef({ greeting, onGreetingEnd });
   const reduced = useReducedMotion();
@@ -2371,8 +2737,15 @@ export function ParticleAgent({
     engine.current = figure;
 
     const measure = () => {
+      if (docking.current) return;
       // The places to reach were measured in the old window: give up.
-      if (travelling.current) return figure.endTravel();
+      if (travelling.current) {
+        figure.endTravel();
+        figure.finishForm();
+        if (!held.current) return;
+      }
+      // Standing as a block of the page, it follows that block instead.
+      if (held.current) return reform.current();
       const c = box.getBoundingClientRect();
       const s = home.getBoundingClientRect();
       if (!c.width || !c.height) return;
@@ -2392,57 +2765,154 @@ export function ParticleAgent({
 
     return () => {
       observer.disconnect();
+      if (docking.current) el.style.position = "";
+      docking.current = false;
       figure.destroy();
       engine.current = null;
     };
   }, [reduced]);
 
-  useImperativeHandle(ref, () => ({
-    travel({ icon, target, scroll, panel, onFrame, onDone }) {
-      const figure = engine.current;
-      const el = canvas.current;
-      const home = slot.current?.getBoundingClientRect();
-      if (!figure || !el || !home || travelling.current) return false;
-      const points = textPoints(target, figure.travellers);
-      if (!points) return false;
-      for (let i = 1; i < points.length; i += 2) points[i] -= scroll;
-
-      // The canvas takes the whole window, with the figure drawn exactly
-      // where it was: nothing moves until the grains do.
-      const settle = () => {
-        travelling.current = false;
-        el.style.position = "";
-        remeasure.current();
-      };
+  useImperativeHandle(ref, () => {
+    // The canvas takes the whole window, with the figure drawn exactly where
+    // it was: nothing moves until the grains do.
+    const spread = (figure: FigureEngine, el: HTMLCanvasElement, home: DOMRect) => {
       const { clientWidth, clientHeight } = document.documentElement;
       travelling.current = true;
       el.style.position = "fixed";
       figure.setFrame(clientWidth, clientHeight, home.left + home.width / 2, home.top + home.height / 2, home.height / UNITS_PER_SLOT);
+    };
+    /** The canvas goes back to its own box. */
+    const untie = () => {
+      const el = canvas.current;
+      if (el) el.style.position = el.style.left = el.style.top = "";
+      if (root.current) root.current.style.overflow = "";
+    };
+    const settle = () => {
+      travelling.current = false;
+      untie();
+      remeasure.current();
+    };
+    const inkOf = (target: HTMLElement) => {
       const [r, g, b] = (getComputedStyle(target).color.match(/[\d.]+/g) ?? ["0", "0", "0"]).map((v) => Number(v) / 255);
-      const started = figure.travel({
-        icon,
-        points,
-        ink: [r, g, b],
-        panel,
-        onFrame,
-        onArrive() {
-          target.style.transition = `opacity ${TRAVEL_FADE}s ease`;
-          target.style.opacity = "";
+      return [r, g, b] as [number, number, number];
+    };
+    /**
+     * The canvas reaches over the window and the block, but stays tied to the
+     * page: it scrolls with the block. Gives the block as the canvas sees it.
+     */
+    const reach = (figure: FigureEngine, target: HTMLElement) => {
+      const el = canvas.current;
+      const box = el?.parentElement?.getBoundingClientRect();
+      const home = slot.current?.getBoundingClientRect();
+      const points = textPoints(target, figure.writers);
+      if (!el || !box || !home || !points || !root.current) return null;
+      const { clientWidth, clientHeight } = document.documentElement;
+      const r = target.getBoundingClientRect();
+      const top = Math.min(0, r.top - 60);
+      const bottom = Math.max(clientHeight, r.bottom + 60);
+      root.current.style.overflow = "visible";
+      el.style.left = `${-box.left}px`;
+      el.style.top = `${top - box.top}px`;
+      figure.setFrame(clientWidth, bottom - top, home.left + home.width / 2, home.top + home.height / 2 - top, home.height / UNITS_PER_SLOT);
+      for (let i = 1; i < points.length; i += 2) points[i] -= top;
+      const block: Block = {
+        left: r.left,
+        top: r.top - top,
+        width: r.width,
+        height: r.height,
+      };
+      return { points, block };
+    };
+    /** What both ways between the figure and a block have in common. */
+    const change = ({ target, onArrive, onRest }: ParticleForm, out: boolean) => {
+      const figure = engine.current;
+      if (!figure || (travelling.current && !held.current && out && canvas.current?.style.position === "fixed")) return false;
+      const seen = reach(figure, target);
+      if (!seen) return false;
+      travelling.current = true;
+      held.current = out ? target : null;
+      const leg: FormLeg = {
+        onArrive,
+        onRest() {
+          if (out) travelling.current = false;
+          else settle();
+          onRest?.();
         },
-        onDone() {
-          target.style.transition = "";
-          settle();
-          onDone?.();
-        },
-      });
-      if (started) target.style.opacity = "0";
-      else settle();
+      };
+      const started = out ? figure.become(seen.points, seen.block, leg) : figure.resume(seen.points, seen.block, leg);
+      if (!started) {
+        held.current = null;
+        settle();
+      }
       return started;
-    },
-    endTravel() {
-      engine.current?.endTravel();
-    },
-  }), []);
+    };
+    reform.current = () => {
+      const figure = engine.current;
+      const seen = figure && held.current && reach(figure, held.current);
+      if (seen) figure.reform(seen.points, seen.block);
+    };
+
+    const dock = (progress: number, target?: ParticleDock) => {
+      const figure = engine.current;
+      const el = canvas.current;
+      if (!figure || !el || travelling.current || held.current) return;
+      if (!target || progress <= 0 || progress >= 1) {
+        if (progress === 1 || docking.current) figure.setDock(progress);
+        if (docking.current) {
+          docking.current = false;
+          settle();
+        }
+        return;
+      }
+      const home = slot.current!.getBoundingClientRect();
+      const { clientWidth, clientHeight } = document.documentElement;
+      docking.current = true;
+      el.style.position = "fixed";
+      figure.setFrame(clientWidth, clientHeight, home.left + home.width / 2, home.top + home.height / 2 + target.offsetY, home.height / UNITS_PER_SLOT);
+      figure.setDock(progress, target);
+    };
+
+    return {
+      dock,
+      travel({ icon, dock: destination, panel, onFrame, onDone }) {
+        const figure = engine.current;
+        const el = canvas.current;
+        const home = slot.current?.getBoundingClientRect();
+        if (!figure || !el || !home || (travelling.current && !figure.forming())) return false;
+        if (figure.forming()) {
+          // A block of the page: the trip sets off from there.
+          figure.release();
+          held.current = null;
+          travelling.current = false;
+          untie();
+        }
+        dock(0);
+        spread(figure, el, home);
+        const started = figure.travel({
+          icon,
+          dock: destination,
+          ink: panel ? inkOf(panel) : [0, 0, 0],
+          panel,
+          onFrame,
+          onDone() {
+            settle();
+            onDone?.();
+          },
+        });
+        if (!started) settle();
+        return started;
+      },
+      endTravel() {
+        engine.current?.endTravel();
+      },
+      become: (options) => {
+        dock(0);
+        return change(options, true);
+      },
+      resume: (options) => change(options, false),
+      reform: () => reform.current(),
+    };
+  }, []);
 
   useEffect(() => {
     engine.current?.setState(state);
@@ -2490,6 +2960,7 @@ export function ParticleAgent({
     // inset-0" or "h-[600px] w-full" both work); the inner box is what the
     // canvas is positioned against.
     <div
+      ref={root}
       className={`overflow-hidden ${className ?? "relative h-[560px] w-full"}`}
       onPointerMove={(event) => {
         if (event.pointerType === "touch") return;

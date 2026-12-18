@@ -21,7 +21,7 @@ const projects = defineCollection({
     poster: z.strictObject({
       background: hex,
       ink: hex,
-      art: z.enum(['pipeline', 'agents', 'sales', 'mcp', 'payfit', 'type']).default('type'),
+      art: z.enum(['loon', 'pipeline', 'agents', 'sales', 'mcp', 'payfit', 'type']).default('type'),
       alt: copy.optional(),
       diagram: diagram.optional(),
       agents: z.tuple([copy, copy, copy, copy]).optional(),

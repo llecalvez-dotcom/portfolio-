@@ -1,9 +1,12 @@
 ---
+import { externalLinkAttrs } from '../links';
 import Layout from '../layouts/Layout.astro';
 import ProjectList from '../components/ProjectList.astro';
 import Poster from '../components/Poster.astro';
+import ContactCard from '../components/ContactCard.astro';
 import HeroAgent from '../components/HeroAgent';
-import { projectsFor } from '../projects';
+import BrandText from '../components/BrandText.astro';
+import { hasPage, projectPath, projectsFor, slugOf } from '../projects';
 
 const projects = await projectsFor('fr');
 const featured = projects.filter(({ data }) => data.poster);
@@ -14,6 +17,7 @@ const experience = [
     url: 'https://loonagnecy.com',
     role: 'Freelance · 2 ans',
     description: 'Je crée des agents IA, des automatisations et des sites web.',
+    work: ['posa', 'penser-demain', 'studio-marlowe'],
   },
   {
     name: 'Chanel',
@@ -23,8 +27,29 @@ const experience = [
   {
     name: 'Eugenia School',
     role: 'Formation en cours',
+    description: 'Data, AI applied to Business',
+    work: ['serveur-mcp-crm', 'accidentologie'],
+  },
+  {
+    name: 'Hackathons',
+    role: 'Chef de projet',
+    description: 'Quatre hackathons en équipe, dont une demi-finale au hackathon international KPMG.',
+    work: ['horizons-secure', 'brauman-k', 'payfit'],
   },
 ];
+const skills = [
+  { name: 'Agents IA', description: 'Systèmes multi-agents, serveurs MCP et sécurité des accès aux données.' },
+  { name: 'Automatisation', description: 'Workflows n8n qui font circuler les données entre les outils et les équipes.' },
+  { name: 'Data', description: 'Python, analyse de données publiques et scénarios de prévision des ventes.' },
+  { name: 'Web', description: 'Sites vitrines et plateformes, de la maquette à la mise en ligne.' },
+];
+/** Un projet cité dans le parcours : sa page, son site, ou son affiche plus haut. */
+const cited = (slug: string) => {
+  const project = projects.find(p => slugOf(p) === slug);
+  if (!project) throw new Error(`Projet inconnu dans le parcours : ${slug}`);
+  const { title, link, poster } = project.data;
+  return { title, href: hasPage(project) ? projectPath(project) : poster ? `#${slug}` : link?.url };
+};
 ---
 
 <Layout
@@ -47,13 +72,16 @@ const experience = [
         }, 4000);
       })(document.currentScript.parentElement);
     </script>
-    <h1 class="side">Je construis des agents IA <span>utiles, fiables et sécurisés.</span></h1>
-    <div class="figure" aria-hidden="true"><HeroAgent client:only="react" /></div>
+    <h1 class="side">Je construis des projets IA, data et web, <span>de l’idée à la mise en ligne.</span></h1>
+    <div class="stage">
+      <div class="figure" aria-hidden="true"><HeroAgent client:only="react" /></div>
+      <ContactCard />
+    </div>
     <div class="side pitch">
       <p>Étudiant à Eugenia School et freelance depuis 2 ans, je cherche une <strong>alternance en <span lang="en">Applied AI Engineering</span></strong> pour la prochaine année scolaire.</p>
       <div class="actions flex flex-wrap gap-3">
         <a class="primary" href="#projets" data-agent-state="idle" data-agent-icons="projets">Voir les projets</a>
-        <a href="#contact" data-agent-state="listening" data-agent-icons="contact">Me contacter</a>
+        <a href="#contact" data-agent-state="listening" data-agent-icons="contact" data-agent-card aria-haspopup="dialog">Me contacter</a>
       </div>
     </div>
   </div>
@@ -65,30 +93,48 @@ const experience = [
     </div>
   </section>
 
-  <section class="section" aria-labelledby="autres">
-    <h2 class="heading" id="autres">Autres projets</h2>
+  <section class="section" id="autres" aria-labelledby="titre-autres">
+    <h2 class="heading" id="titre-autres">Autres projets</h2>
     <ProjectList projects={others} />
   </section>
 
   <section class="section" id="parcours" aria-labelledby="titre-parcours">
     <h2 class="heading" id="titre-parcours">Parcours</h2>
     <ul class="divide-y divide-rule border-y border-rule">
-      {experience.map(({ name, url, role, description }) =>
+      {experience.map(({ name, url, role, description, work }) =>
         <li class="index-row">
-          <h3>{url ? <a class="text-link" href={url}>{name}</a> : name}</h3>
+          <h3>{url ? <a class="text-link" href={url} {...externalLinkAttrs(url, Astro.site ?? Astro.url)}>{name}</a> : name}</h3>
           <span class="text-muted">{role}</span>
-          {description && <p class="text-muted">{description}</p>}
+          <div>
+            {description && <p class="text-muted">{description}</p>}
+            {work && (
+              <ul class="work">
+                {work.map(cited).map(({ title, href }) =>
+                  <li><a href={href} {...externalLinkAttrs(href, Astro.site ?? Astro.url)}><BrandText text={title} /></a></li>
+                )}
+              </ul>
+            )}
+          </div>
         </li>
       )}
     </ul>
+    <dl class="skills">
+      {skills.map(({ name, description }) => <div><dt>{name}</dt><dd>{description}</dd></div>)}
+    </dl>
   </section>
 </Layout>
 
 <style>
+  /* Chaque section occupe au moins un écran et s'arrête exactement en haut. */
+  :global(:root:has(.intro)) { scroll-padding-block-start: 0; }
   .intro {
-    --pad: clamp(1.5rem, 4vw, 4.6rem);
+    --pad: clamp(1.25rem, min(4vw, 3.5svh), 4.6rem);
     position: relative;
     isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: calc(100svh - var(--header-height));
     padding-block: var(--pad);
     text-align: center;
   }
@@ -96,11 +142,17 @@ const experience = [
   :global(body:has(.intro) .masthead) { border-color: transparent; }
   .side { position: relative; z-index: 1; }
   /* Pendant une transition, les billes passent au-dessus de toute la page. */
-  .intro[data-travel] { z-index: 10; }
-  .intro[data-travel] .figure { mask-image: none; }
+  .intro:is([data-travel], [data-card], [data-docking]) { z-index: 10; }
+  .intro:is([data-travel], [data-card], [data-docking]) .figure { mask-image: none; }
+  .intro[data-docked]:not([data-card], [data-travel]) .figure :global(canvas) { display: none; }
+  /* Tant qu'elle n'est pas formée, la carte de contact ne reçoit pas de clic. */
+  .intro:not([data-card='open']) :global(#coordonnees) { pointer-events: none; }
+  /* Les billes volent au-dessus de la carte et des textes, sans gêner les clics. */
+  .intro:is([data-card], [data-travel]) .figure { z-index: 3; pointer-events: none; }
+  /* La figure prend la hauteur que les textes lui laissent. */
+  .stage { position: relative; flex: 1 0 clamp(13rem, 34svh, 24rem); display: grid; max-height: 44rem; }
   .figure {
     position: relative;
-    height: clamp(19rem, 62vw, 32rem);
     /* D'un bord à l'autre de la fenêtre, en s'effaçant en haut et en bas. */
     margin-inline: calc(50% - 50vw);
     mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent);
@@ -140,15 +192,16 @@ const experience = [
   /* La figure occupe le centre ; ses épaules font 0,71 fois la hauteur du bloc. */
   @media (min-width: 68rem) {
     .intro {
-      --height: clamp(32rem, min(100svh - clamp(4.625rem, 6.7vw, 6.5rem), 48vw), 52rem);
+      --height: clamp(32rem, min(100svh - var(--header-height), 48vw), 52rem);
       display: grid;
       grid-template-columns: minmax(0, 1fr) calc(var(--height) * 0.78) minmax(0, 1fr);
       align-items: center;
-      height: var(--height);
+      min-height: max(var(--height), 100svh - var(--header-height));
       padding-block: 0;
       text-align: left;
     }
-    .figure { position: absolute; inset: 0 calc(50% - 50vw); height: auto; margin: 0; }
+    .stage { position: static; display: block; }
+    .figure { position: absolute; inset: calc(50% - var(--height) / 2) calc(50% - 50vw); margin: 0; }
     .side { transition: opacity 900ms ease 350ms, translate 900ms cubic-bezier(0.2, 0.65, 0.25, 1) 350ms; }
     h1 { font-size: clamp(2.6rem, 4vw, 4.1rem); margin-left: -0.028em; }
     .pitch { grid-column: 3; justify-self: end; }
@@ -162,15 +215,46 @@ const experience = [
     gap: var(--poster-gap);
     grid-template-columns: repeat(12, minmax(0, 1fr));
   }
-  .wall > :global(article:nth-child(4n + 2)),
-  .wall > :global(article:nth-child(4n + 5)) { grid-column: span 7; }
   .wall > :global(article:nth-child(4n + 3)),
-  .wall > :global(article:nth-child(4n + 4)) { grid-column: span 5; }
-  .wall > :global(article:first-child),
-  .wall > :global(article:nth-child(even):last-child) { grid-column: 1 / -1; }
-  .section { margin-top: var(--section-gap); }
+  .wall > :global(article:nth-child(4n + 6)) { grid-column: span 7; }
+  .wall > :global(article:nth-child(4n + 4)),
+  .wall > :global(article:nth-child(4n + 5)) { grid-column: span 5; }
+  .wall > :global(article:nth-child(-n + 2)),
+  .wall > :global(article:nth-child(odd):last-child) { grid-column: 1 / -1; }
+  #projets { padding-top: 1.25rem; }
+  .section {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 100svh;
+    padding-block: clamp(2rem, 6svh, 5rem);
+  }
   .heading { margin-bottom: clamp(1.5rem, 3.2vw, 3.5rem); }
+  #parcours .heading { margin-bottom: clamp(1.25rem, 3svh, 2.5rem); }
+  #parcours .index-row { padding-block: clamp(1rem, 2.2svh, 1.75rem); }
+  .work { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+  .work a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    padding-inline: 0.85rem;
+    border: 1px solid var(--color-rule);
+    border-radius: 2rem;
+    font-size: 0.9375rem;
+    font-weight: 540;
+    transition: border-color 160ms ease;
+  }
+  .work a:is(:hover, :focus-visible) { border-color: var(--color-ink); }
+  .skills {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.5rem var(--poster-gap);
+    margin-top: clamp(1.75rem, 4svh, 3rem);
+  }
+  .skills dt { font-size: 1.1875rem; font-weight: 620; letter-spacing: -0.03em; }
+  .skills dd { margin-top: 0.25rem; max-width: 34ch; color: var(--color-muted); font-size: 1rem; line-height: 1.45; }
   @media (max-width: 51.99rem) {
+    .skills { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
     .wall { display: flex; flex-direction: column; }
   }
   @media (max-width: 39.99rem) {

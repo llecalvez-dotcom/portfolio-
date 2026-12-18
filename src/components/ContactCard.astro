@@ -1,0 +1,87 @@
+---
+import { externalLinkAttrs } from '../links';
+import { profile } from '../config';
+
+const readable = (url: string) => decodeURI(url).replace(/^https:\/\/(www\.)?/, '');
+const rows = [
+  { label: 'E-mail', href: `mailto:${profile.email}`, text: profile.email },
+  { label: 'LinkedIn', href: profile.links.LinkedIn, text: profile.name },
+  { label: 'Loon', href: profile.loon, text: readable(profile.loon) },
+];
+---
+
+{/* Ouverte par HeroAgent.tsx : le personnage se transforme en cette carte, à sa place. Ses billes en forment le volume, un coussin bombé. */}
+<div class="box" id="coordonnees" role="dialog" aria-labelledby="coordonnees-nom" tabindex="-1" hidden>
+  <div class="card">
+    <h2 id="coordonnees-nom">{profile.name}</h2>
+    <p>Étudiant à Eugenia School et freelance depuis 2 ans, je cherche une alternance en <span lang="en">Applied AI Engineering</span>.</p>
+    <dl>
+      {rows.map(({ label, href, text }) =>
+        <div>
+          <dt>{label}</dt>
+          <dd><a class="text-link" href={href} {...externalLinkAttrs(href, Astro.site ?? Astro.url)}>{text}</a></dd>
+        </div>
+      )}
+    </dl>
+    <button type="button">Fermer</button>
+  </div>
+</div>
+
+<style>
+  .box {
+    --shift: 0px;
+    position: absolute;
+    z-index: 2;
+    top: 50%;
+    left: 50%;
+    translate: -50% calc(-50% + var(--shift));
+    width: min(30rem, 100%);
+    container-type: inline-size;
+    text-align: left;
+    color: var(--color-ink);
+    border-radius: 4rem;
+    outline: none;
+    transition: background-color 350ms ease, box-shadow 350ms ease;
+  }
+  .card { opacity: 0; transition: opacity 180ms ease; }
+  /* L'ombre, couleur du fond, prolonge le papier sous le coussin de billes. */
+  .box[data-state] { background: var(--color-paper); box-shadow: 0 0 0 6px var(--color-paper); }
+  .box[data-state='forming'] { transition-duration: 400ms; transition-delay: 300ms; }
+  .box[data-plain] { box-shadow: 0 0 0 2px var(--color-ink); }
+  .box[data-state='shown'] .card { opacity: 1; transition-duration: 350ms; }
+  .card { padding: clamp(2rem, 10cqw, 3rem); }
+  h2 {
+    font-size: clamp(1.8rem, 8.5cqw, 2.5rem);
+    font-weight: 680;
+    letter-spacing: -0.045em;
+    line-height: 1.05;
+  }
+  p { margin-top: 0.9rem; color: var(--color-muted); }
+  dl { margin-top: 1.5rem; border-top: 1px solid var(--color-rule); }
+  dl div {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    align-items: center;
+    min-height: 3.25rem;
+    border-bottom: 1px solid var(--color-rule);
+  }
+  dt { color: var(--color-muted); }
+  dd { font-weight: 580; overflow-wrap: anywhere; }
+  button {
+    min-height: 2.75rem;
+    margin-top: 1.5rem;
+    padding-inline: 1.25rem;
+    border: 1px solid var(--color-ink);
+    border-radius: 2rem;
+    font-weight: 580;
+  }
+  button:hover { background: var(--color-ink); color: var(--color-paper); }
+  /* Dans la colonne du personnage, entre les deux textes. */
+  @media (min-width: 68rem) {
+    .box { width: min(30rem, var(--height) * 0.72); }
+  }
+  @container (max-width: 27rem) {
+    dl div { display: block; padding-block: 0.55rem; }
+    dt { font-size: 0.875rem; line-height: 1.3; }
+  }
+</style>

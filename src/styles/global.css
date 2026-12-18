@@ -1,6 +1,15 @@
 @import 'tailwindcss' source('../');
 @import '@fontsource-variable/schibsted-grotesk';
 
+/* Réservée au mot « posa » (BrandText.astro) : seules ces quatre lettres la déclenchent. */
+@font-face {
+  font-family: 'Unbounded Variable';
+  src: url('../fonts/unbounded-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 200 900;
+  font-display: swap;
+  unicode-range: U+61, U+6F, U+70, U+73;
+}
+
 @theme {
   --font-sans: 'Schibsted Grotesk Variable', Arial, sans-serif;
   --color-paper: #fff;
@@ -24,6 +33,7 @@
   :root {
     --gutter: clamp(min(1.25rem, 6vw), 4.7vw, 5.5rem);
     --section-gap: clamp(4.5rem, 8.6vw, 9.5rem);
+    --header-height: clamp(4.625rem, 6.7vw, 6.5rem);
     --poster-gap: clamp(0.875rem, 1.5vw, 1.625rem);
     font-family: var(--font-sans);
     color: var(--color-ink);
@@ -86,6 +96,12 @@
     .index-row > span { margin: 0; font-size: 0.9375rem; }
   }
 
+  .posa {
+    font-family: 'Unbounded Variable', var(--font-sans);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+
   .text-link {
     text-decoration: underline;
     text-decoration-thickness: 1px;
@@ -117,6 +133,16 @@
   }
   ::view-transition-old(root), ::view-transition-new(root) {
     animation-duration: 160ms;
+  }
+
+  /* Changement de thème (paintWipe.ts) : la nouvelle couleur part du bouton et envahit la page. */
+  :root[data-wipe] {
+    /* La page est balayée d'un bloc : les affiches ne s'en détachent pas, les couleurs changent net. */
+    & *, & *::before, & *::after {
+      view-transition-name: none !important;
+      transition: none !important;
+    }
+    &::view-transition-old(root), &::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
   }
 }
 

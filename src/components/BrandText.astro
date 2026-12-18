@@ -1,0 +1,6 @@
+---
+/** Un texte où le mot « posa » s'écrit toujours avec sa propre typographie, et lui seul. */
+interface Props { text: string; }
+const parts = Astro.props.text.split(/\b(posa)\b/i);
+---
+{parts.map((part, i) => i % 2 ? <span class="posa">{part.toLowerCase()}</span> : part)}

@@ -27,6 +27,8 @@ const navigation = [
 </header>
 
 <script>
+  import { paintWipe } from './paintWipe';
+
   const menu = document.getElementById('navigation');
   menu?.addEventListener('click', (event) => {
     if (event.target instanceof HTMLAnchorElement && menu.matches(':popover-open')) {
@@ -34,18 +36,36 @@ const navigation = [
     }
   });
 
-  document.querySelector('.theme')?.addEventListener('click', () => {
-    const root = document.documentElement;
+  const root = document.documentElement;
+  let wipe: ViewTransition | undefined;
+
+  const button = document.querySelector<HTMLElement>('.theme');
+  button?.addEventListener('click', () => {
     const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-    root.dataset.theme = theme;
-    // Sans stockage (navigation privée stricte), le choix vaut pour la page.
-    try { localStorage.setItem('theme', theme); } catch {}
+    const change = () => {
+      root.dataset.theme = theme;
+      // Sans stockage (navigation privée stricte), le choix vaut pour la page.
+      try { localStorage.setItem('theme', theme); } catch {}
+    };
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      change();
+      return;
+    }
+    root.dataset.wipe = '';
+    const current = wipe = document.startViewTransition(change);
+    // Balayage interrompu ou impossible (onglet masqué) : le thème change quand même.
+    let paint: Animation | undefined;
+    current.ready.then(() => { paint = paintWipe(button); }, () => {});
+    current.finished.finally(() => {
+      // Au clavier, un second balayage peut avoir remplacé celui-ci : il ne doit pas hériter de sa coulée.
+      paint?.cancel();
+      if (wipe === current) delete root.dataset.wipe;
+    });
   });
 </script>
 
 <style>
   .masthead {
-    --header-height: clamp(4.625rem, 6.7vw, 6.5rem);
     min-height: var(--header-height);
   }
 

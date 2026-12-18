@@ -1,23 +1,19 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ParticleAgent, type ParticleAgentHandle, type ParticleAgentState, type ParticleIcon } from '@/components/ui/particle-agent';
-import { orbitIcons, person } from './orbitIcons';
+import SectionDock, { type SectionDockHandle, isDestination } from './SectionDock';
+import { orbitIcons } from './orbitIcons';
 
 const GREETING = ['Bonjour', 'Hello'];
 
-/**
- * Transitions vers une section de l'accueil : les billes forment `icon`, puis
- * écrivent le texte `target` pendant que la page défile.
- */
-const TRIPS: Record<string, { icon: ParticleIcon; target: string; panel?: string }> = {
-  projets: { icon: orbitIcons.projets[0], target: '#projets .poster-name', panel: '.poster' },
-  parcours: { icon: person, target: '#titre-parcours' },
-  contact: { icon: orbitIcons.contact[0], target: '#contact .email' },
-};
 /** Début et fin du défilement, en secondes après le clic. */
 const SCROLL_START = 0.3;
 const SCROLL_END = 1.4;
 /** Le temps de passer d'un bouton à l'autre sans que les icônes se rangent, en ms. */
 const LEAVE_DELAY = 200;
+/** Carte de contact : marges minimales avec le haut et le bas de l'écran (le coussin de billes dépasse un peu), en pixels, et durée de son effacement, en ms. */
+const CARD_TOP = 24;
+const CARD_BOTTOM = 24;
+const CARD_HIDE = 350;
 
 /** Le thème est porté par `data-theme` sur <html> (voir Layout.astro). */
 function watchTheme(onChange: () => void) {
@@ -39,6 +35,7 @@ function watchTheme(onChange: () => void) {
 export default function HeroAgent() {
   const box = useRef<HTMLDivElement>(null);
   const figure = useRef<ParticleAgentHandle>(null);
+  const dock = useRef<SectionDockHandle>(null);
   const [state, setState] = useState<ParticleAgentState>('idle');
   const [icons, setIcons] = useState<readonly ParticleIcon[]>();
   const [greeting, setGreeting] = useState(() =>
@@ -107,9 +104,70 @@ export default function HeroAgent() {
       link.addEventListener('blur', leave, { signal });
     }
 
+    // La carte de contact : le personnage se transforme en carte, sur place, et
+    // redevient lui-même quand on la ferme. Rien d'autre ne bouge dans la page.
+    // `data-card` vaut « opening », « open » ou « closing » ; absent, la carte est fermée.
+    const card = document.querySelector<HTMLElement>('#coordonnees');
+    const opener = hero.querySelector<HTMLElement>('[data-agent-card]');
+    let hiding = 0;
+    signal.addEventListener('abort', () => clearTimeout(hiding));
+    const placeCard = () => {
+      if (!card) return;
+      // Centrée sur le personnage, décalée seulement si elle sort de l'écran.
+      card.style.setProperty('--shift', '0px');
+      const { top, bottom } = card.getBoundingClientRect();
+      const shift = Math.max(CARD_TOP - top, Math.min(0, window.innerHeight - CARD_BOTTOM - bottom));
+      card.style.setProperty('--shift', `${shift}px`);
+    };
+    const openCard = () => {
+      if (!card) return;
+      clearTimeout(hiding);
+      card.hidden = false;
+      placeCard();
+      hero.dataset.card = 'opening';
+      // Le fond d'abord, sous les billes ; le contenu quand elles l'ont dessiné.
+      card.dataset.state = 'forming';
+      const show = () => { card.dataset.state = 'shown'; };
+      const rest = () => { hero.dataset.card = 'open'; };
+      if (!figure.current?.become({ target: card, onArrive: show, onRest: rest })) {
+        // Sans les billes, qui en font le volume, la carte a un simple contour.
+        card.dataset.plain = '';
+        show();
+        rest();
+      }
+      card.focus({ preventScroll: true });
+    };
+    const closeCard = () => {
+      if (!card || !hero.dataset.card || hero.dataset.card === 'closing') return;
+      if (card.contains(document.activeElement)) opener?.focus({ preventScroll: true });
+      hero.dataset.card = 'closing';
+      const rest = () => { delete hero.dataset.card; };
+      if (!figure.current?.resume({ target: card, onRest: rest })) rest();
+      delete card.dataset.state;
+      hiding = window.setTimeout(() => { card.hidden = true; }, CARD_HIDE);
+    };
+    card?.querySelector('button')?.addEventListener('click', closeCard, { signal });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeCard();
+    }, { signal });
+    document.addEventListener('pointerdown', (event) => {
+      // Le bouton « Me contacter » ouvre et ferme lui-même la carte.
+      const target = event.target as Node;
+      if (!card?.contains(target) && !opener?.contains(target)) closeCard();
+    }, { signal });
+    // Sur mobile, la barre d'adresse change la hauteur pendant le défilement : seule la largeur compte.
+    let width = window.innerWidth;
+    window.addEventListener('resize', () => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      if (!hero.dataset.card) return;
+      placeCard();
+      figure.current?.reform();
+    }, { signal });
+
     const goTo = (hash: string) => {
       const section = document.getElementById(hash)!;
-      const target = document.querySelector<HTMLElement>(TRIPS[hash].target);
+      const destination = dock.current?.destination(hash);
       const root = document.documentElement;
       const from = window.scrollY;
       const margin = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
@@ -119,11 +177,11 @@ export default function HeroAgent() {
       ));
       let reached = false;
       const trip = new AbortController();
-      const started = !!target && !!figure.current?.travel({
-        icon: TRIPS[hash].icon,
-        target,
-        scroll: to - from,
-        panel: TRIPS[hash].panel ? target.closest<HTMLElement>(TRIPS[hash].panel) : null,
+      // Carte ouverte : les billes partent directement d'elle.
+      closeCard();
+      const started = !!destination && !!figure.current?.travel({
+        ...destination,
+        panel: section.querySelector<HTMLElement>('.poster'),
         onFrame(seconds) {
           if (reached) return;
           const t = Math.min(1, Math.max(0, (seconds - SCROLL_START) / (SCROLL_END - SCROLL_START)));
@@ -143,7 +201,8 @@ export default function HeroAgent() {
         location.hash = hash;
         return;
       }
-      hero.dataset.travel = '';
+      delete hero.dataset.card;
+      hero.dataset.travel = hash;
       // Le visiteur reprend la main : on n'insiste pas.
       for (const type of ['wheel', 'touchmove', 'keydown']) {
         window.addEventListener(type, () => figure.current?.endTravel(), { signal: trip.signal, passive: true });
@@ -154,8 +213,15 @@ export default function HeroAgent() {
       if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href*="#"]') : null;
       const hash = link?.hash.slice(1) ?? '';
-      if (!link || link.pathname !== location.pathname || !Object.hasOwn(TRIPS, hash)) return;
+      if (!link || link.closest('.section-dock') || link.pathname !== location.pathname || !isDestination(hash)) return;
       if ('travel' in hero.dataset) return event.preventDefault();
+      if (card && link === opener) {
+        event.preventDefault();
+        endGreeting();
+        if (hero.dataset.card && hero.dataset.card !== 'closing') closeCard();
+        else openCard();
+        return;
+      }
       // Sans figure à l'écran, ou sans animations, le lien agit normalement.
       const { top, bottom, height } = box.current!.getBoundingClientRect();
       const visible = Math.min(bottom, window.innerHeight) - Math.max(top, 0);
@@ -180,6 +246,7 @@ export default function HeroAgent() {
         onGreetingEnd={endGreeting}
         className="absolute inset-0"
       />
+      <SectionDock ref={dock} box={box} figure={figure} endGreeting={endGreeting} />
     </div>
   );
 }

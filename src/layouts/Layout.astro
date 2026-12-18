@@ -63,6 +63,6 @@ const person = {
     <main id="contenu" class="wrap" tabindex="-1">
       <slot />
     </main>
-    <Contact />
+    <Contact full={Astro.url.pathname === '/'} />
   </body>
 </html>

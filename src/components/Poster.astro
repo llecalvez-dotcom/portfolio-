@@ -1,6 +1,11 @@
 ---
+import { externalLinkAttrs } from '../links';
 import { type Project, projectPath, slugOf, hasPage } from '../projects';
+import BrandText from './BrandText.astro';
 import AgentArchways from './art/AgentArchways.astro';
+import Loon from './art/Loon.astro';
+import loonLogo from './art/loon-logo.webp';
+import payfitLogo from './art/payfit-wordmark.svg?url';
 import Pipeline from './art/Pipeline.astro';
 import Scenarios from './art/Scenarios.astro';
 import Flow from './art/Flow.astro';
@@ -23,20 +28,27 @@ const Surface = href ? 'a' : 'div';
 ---
 <Element
   id={slug}
-  class:list={['poster', art, { 'case-header': header }]}
+  class:list={['poster', art, { wide: art === 'pipeline' || art === 'loon', 'case-header': header }]}
   style={`--paper:${background};--print:${ink};view-transition-name:poster-${slug}`}
 >
-  <Surface class="surface" href={href}>
+  <Surface class="surface" href={href} {...externalLinkAttrs(href, Astro.site ?? Astro.url)}>
     <div class="poster-content">
       <div class="meta flex flex-wrap items-center justify-between gap-2">
         <span>{label}</span>
         {header && role && <span>{role}</span>}
       </div>
-      <Heading class="poster-name">{title}</Heading>
+      <Heading class="poster-name">
+        {art === 'loon'
+          ? <img src={loonLogo.src} width={loonLogo.width} height={loonLogo.height} alt={title} />
+          : art === 'payfit'
+            ? <img src={payfitLogo} width="81" height="25" alt={title} />
+            : <BrandText text={title} />}
+      </Heading>
       <p>{summary}</p>
-      {href && <span class="poster-link">{hasPage(project) ? 'Voir le projet' : link?.label}</span>}
+      {href && <span class="poster-link">{hasPage(project) ? 'Voir le projet' : <span><BrandText text={link?.label ?? ''} /></span>}</span>}
     </div>
     <div class="artwork">
+      {art === 'loon' && <Loon />}
       {art === 'pipeline' && <Pipeline />}
       {art === 'agents' && agents && <AgentArchways names={agents} description={alt || title} />}
       {art === 'sales' && <Scenarios description={alt || title} />}
@@ -111,23 +123,23 @@ const Surface = href ? 'a' : 'div';
     padding: var(--pad);
     pointer-events: none;
   }
-  .pipeline {
+  .wide {
     --pad: clamp(1.5rem, 4vw, 4.6rem);
   }
-  .pipeline .poster-content { width: 46%; min-height: 39cqw; padding-bottom: var(--pad); }
-  .pipeline .poster-name {
+  .wide .poster-content { width: 46%; min-height: 39cqw; padding-bottom: var(--pad); }
+  .wide .poster-name {
     font-size: clamp(3.35rem, 7.7cqw, 7.5rem);
     margin-block: 3.5cqw 0.4cqw;
     line-height: 0.91;
     max-width: 6.1em;
   }
-  .pipeline p {
+  .wide p {
     font-size: clamp(1.125rem, 1.74cqw, 1.5rem);
     max-width: 30ch;
     margin-bottom: 1.5cqw;
   }
-  .pipeline .poster-link { margin-block: auto -0.5rem; }
-  .pipeline .artwork {
+  .wide .poster-link { margin-block: auto -0.5rem; }
+  .wide .artwork {
     position: absolute;
     display: block;
     top: 0;
@@ -136,6 +148,7 @@ const Surface = href ? 'a' : 'div';
     height: 100%;
     padding: 0;
   }
+  .loon .poster-name img { width: 29cqw; height: auto; }
   .sales .poster-name { font-size: clamp(3.625rem, 15cqw, 6.25rem); }
   .sales .artwork {
     padding: 0 0 1.6rem;
@@ -143,6 +156,7 @@ const Surface = href ? 'a' : 'div';
   }
   .mcp .poster-name { font-size: clamp(2.65rem, 11.6cqw, 4.75rem); }
   .mcp .artwork { padding-inline: 10%; }
+  .payfit .poster-name img { width: 3.2em; max-width: 100%; height: auto; }
   .payfit .artwork { padding-inline: 0; }
   .payfit p { max-width: 40ch; }
   .letterform {
@@ -156,30 +170,32 @@ const Surface = href ? 'a' : 'div';
     .poster {
       --pad: clamp(min(1.5rem, 8.5cqw), 6.8cqw, 2.5rem);
     }
-    .pipeline .poster-content {
+    .wide .poster-content {
       width: 100%;
       padding-bottom: 0;
       flex-flow: row wrap;
       align-items: center;
       gap: 0 1rem;
     }
-    .pipeline .meta { order: -2; width: auto; flex: 1 0 auto; max-width: 100%; }
-    .pipeline .poster-name { font-size: 15.4cqw; margin-block: 1.5rem 0.3rem; }
-    .pipeline .artwork {
+    .wide .meta { order: -2; width: auto; flex: 1 0 auto; max-width: 100%; }
+    .wide .poster-name { font-size: 15.4cqw; margin-block: 1.5rem 0.3rem; }
+    .loon .poster-name img { width: 66cqw; }
+    .wide .artwork {
       position: relative;
       width: 100%;
       height: 63cqw;
       margin-top: 1.5rem;
     }
-    .pipeline .poster-link {
+    .wide .poster-link {
       order: -1;
       min-height: 1.2em;
       margin: 0;
       font-size: 0.875rem;
       line-height: 1.2;
     }
-    .pipeline p { max-width: 28ch; }
+    .wide p { max-width: 28ch; }
     .mcp .artwork { padding-block: 12%; }
+    .loon .artwork { padding: 0 var(--pad) var(--pad); }
     .sales .artwork { padding-bottom: 1rem; }
     .agents .artwork { padding-top: 2.25rem; }
     .agents .poster-name { font-size: 12.85cqw; }
@@ -187,8 +203,8 @@ const Surface = href ? 'a' : 'div';
   }
   @container (max-width: 17rem) {
     .poster-content .poster-name { font-size: 15.4cqw; }
-    .pipeline .meta { flex-basis: 100%; }
-    .pipeline .poster-link { min-height: 2.25em; }
+    .wide .meta { flex-basis: 100%; }
+    .wide .poster-link { min-height: 2.25em; }
     .mcp .artwork, .agents .artwork { padding-inline: 5%; }
   }
 </style>

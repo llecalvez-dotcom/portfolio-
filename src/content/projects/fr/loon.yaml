@@ -1,0 +1,12 @@
+order: 1
+title: Loon
+category: product
+label: Agence · Depuis 2 ans
+summary: Je crée des agents IA, des automatisations et des sites web pour mes clients.
+link:
+  url: https://loonagnecy.com
+  label: Découvrir Loon
+poster:
+  background: '#1B1D22'
+  ink: '#E6E9EF'
+  art: loon

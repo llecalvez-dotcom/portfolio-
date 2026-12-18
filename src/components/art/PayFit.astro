@@ -1,5 +1,6 @@
 ---
 import slide from '../../../payfit-slide-1.avif';
+import logo from './payfit-logo.svg?url';
 
 interface Props { description: string; }
 const { description } = Astro.props;
@@ -13,10 +14,15 @@ const { description } = Astro.props;
     loading="lazy"
     decoding="async"
   />
+  <div class="logo-mask" aria-hidden="true"></div>
+  <div class="title-mask" aria-hidden="true">
+    <img src={logo} width="130" height="40" alt="" />
+  </div>
 </div>
 
 <style>
   .slide {
+    position: relative;
     width: 73%;
     margin-inline: auto;
     /* Crop the purple frame in the layout. The AVIF itself remains untouched. */
@@ -25,5 +31,20 @@ const { description } = Astro.props;
     transition: transform 320ms ease;
   }
   .slide img { display: block; width: 100%; }
+  .logo-mask, .title-mask {
+    position: absolute;
+    background: #fff;
+  }
+  /* Cover the two original marks using coordinates relative to the slide. */
+  .logo-mask { top: 2%; left: 3%; width: 9.5%; height: 16%; }
+  .title-mask {
+    top: 27%;
+    left: 5.5%;
+    width: 38.5%;
+    height: 21%;
+    display: flex;
+    align-items: center;
+  }
+  .title-mask img { height: auto; }
   :global(.poster:is(:hover, :focus-within)) .slide { transform: rotate(-2.5deg) translateY(-2%); }
 </style>

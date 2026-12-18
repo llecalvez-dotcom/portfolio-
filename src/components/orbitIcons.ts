@@ -52,10 +52,10 @@ export const orbitIcons: Record<string, readonly ParticleIcon[]> = {
       { mode: 'fill', path: 'M4.5 4.5h15A2.5 2.5 0 0 1 22 7v10a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17V7a2.5 2.5 0 0 1 2.5-2.5Z' },
       { mode: 'cut', path: 'M2.4 7 12 13.6 21.6 7' },
     ],
-    // Envoi
+    // LinkedIn
     [
-      { mode: 'fill', path: 'M22.5 1.5 15 22.5l-4.2-9.3L1.5 9Z' },
-      { mode: 'cut', path: 'M21.5 2.5 10.8 13.2' },
+      { mode: 'fill', path: 'M4.5 1.5h15a3 3 0 0 1 3 3v15a3 3 0 0 1-3 3h-15a3 3 0 0 1-3-3v-15a3 3 0 0 1 3-3Z' },
+      { mode: 'hole', path: dot(6.9, 6.5, 1.9) + 'M5.2 9.6h3.4v9.4H5.2ZM10.6 9.6h3.2v1.3c.6-1 1.6-1.6 3-1.6 2.4 0 3.5 1.6 3.5 4.1V19h-3.4v-4.9c0-1.2-.5-1.9-1.5-1.9s-1.5.7-1.5 1.9V19h-3.3Z' },
     ],
     // Message
     [

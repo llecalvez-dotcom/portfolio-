@@ -1,4 +1,5 @@
 ---
+import { externalLinkAttrs } from '../links';
 import { type Project, projectPath } from '../projects';
 
 interface Props { projects: Project[]; }
@@ -10,7 +11,7 @@ const { projects } = Astro.props;
     return <li class="index-row">
       <h3>
         {data.link && !data.details
-          ? <a href={data.link.url} class="text-link">{data.title}</a>
+          ? <a href={data.link.url} class="text-link" {...externalLinkAttrs(data.link.url, Astro.site ?? Astro.url)}>{data.title}</a>
           : data.title}
       </h3>
       <span class="text-muted">{data.role || data.label}</span>
@@ -22,7 +23,7 @@ const { projects } = Astro.props;
           <details>
             <summary>Résultats de l’étude</summary>
             <p>{data.details}</p>
-            {data.link && <a class="text-link" href={data.link.url}>{data.link.label}</a>}
+            {data.link && <a class="text-link" href={data.link.url} {...externalLinkAttrs(data.link.url, Astro.site ?? Astro.url)}>{data.link.label}</a>}
           </details>
         )}
         {data.slides && <p><a class="text-link" href={projectPath(project)}>Voir la présentation</a></p>}
