@@ -10,7 +10,7 @@ const rows = [
 ];
 ---
 
-{/* Ouverte par HeroAgent.tsx : le personnage se transforme en cette carte, à sa place. Ses billes en forment le volume, un coussin bombé. */}
+{/* Ouverte par HeroAgent.tsx : les logos se transforment en cette carte, à leur place. Leurs billes en forment le volume, un coussin bombé. */}
 <div class="box" id="coordonnees" role="dialog" aria-labelledby="coordonnees-nom" tabindex="-1" hidden>
   <div class="card">
     <h2 id="coordonnees-nom">{profile.name}</h2>
@@ -76,7 +76,7 @@ const rows = [
     font-weight: 580;
   }
   button:hover { background: var(--color-ink); color: var(--color-paper); }
-  /* Dans la colonne du personnage, entre les deux textes. */
+  /* Dans la colonne des logos, entre les deux textes. */
   @media (min-width: 68rem) {
     .box { width: min(30rem, var(--height) * 0.72); }
   }

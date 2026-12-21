@@ -16,9 +16,9 @@ const tiles: ParticleIcon = [
 ];
 const sections = [
   { id: 'haut', label: 'Accueil', icon: home },
+  { id: 'parcours', label: 'Parcours', icon: person },
   { id: 'projets', label: 'Projets phares', icon: orbitIcons.projets[0] },
   { id: 'autres', label: 'Autres projets', icon: tiles },
-  { id: 'parcours', label: 'Parcours', icon: person },
   { id: 'contact', label: 'Contact', icon: orbitIcons.contact[0] },
 ] as const;
 type Section = typeof sections[number]['id'];
@@ -63,7 +63,7 @@ export default function SectionDock({ ref, box, figure, endGreeting }: Props) {
   const turnAt = useRef<(y: number) => number>(() => 0);
   const [animate, setAnimate] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [active, setActive] = useState<Section>('projets');
+  const [active, setActive] = useState<Section>('parcours');
 
   useImperativeHandle(ref, () => ({
     destination(id) {
@@ -118,9 +118,9 @@ export default function SectionDock({ ref, box, figure, endGreeting }: Props) {
       // Chaque section occupe au moins un écran : la bonne est la dernière à
       // avoir passé le milieu.
       const line = height * 0.5;
-      let section: Section = 'projets';
+      let section: Section = 'parcours';
+      if (featured.getBoundingClientRect().top <= line) section = 'projets';
       if (others.getBoundingClientRect().top <= line) section = 'autres';
-      if (about.getBoundingClientRect().top <= line) section = 'parcours';
       if (contact.getBoundingClientRect().top <= line) section = 'contact';
       // Pendant un trajet, l'icône cachée a déjà la forme d'arrivée ; pendant
       // un vol, elle garde la sienne et n'en change qu'une fois posée.
@@ -136,7 +136,7 @@ export default function SectionDock({ ref, box, figure, endGreeting }: Props) {
       const landed = rect.top + window.scrollY - start + distance;
       const end = root.scrollHeight - height;
       turnAt.current = (y) => {
-        const from = [featured, others, about, contact].map((e, i) => (i ? e.getBoundingClientRect().top + window.scrollY - line : landed));
+        const from = [about, featured, others, contact].map((e, i) => (i ? e.getBoundingClientRect().top + window.scrollY - line : landed));
         const i = Math.max(0, from.findLastIndex(v => v <= y));
         const to = Math.min(from[i + 1] ?? end, end);
         return (i + Math.max(0, Math.min(1, (y - from[i]) / Math.max(1, to - from[i])))) * Math.PI * 2;

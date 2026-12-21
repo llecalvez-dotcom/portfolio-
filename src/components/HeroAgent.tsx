@@ -1,17 +1,15 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ParticleAgent, type ParticleAgentHandle, type ParticleAgentState, type ParticleIcon } from '@/components/ui/particle-agent';
+import { ParticleAgent, type ParticleAgentHandle, type ParticleIcon } from '@/components/ui/particle-agent';
 import SectionDock, { type SectionDockHandle, isDestination } from './SectionDock';
 import { orbitIcons } from './orbitIcons';
 
-const GREETING = ['Bonjour', 'Hello'];
+const GREETING = ['Bonjour'];
 /** Les séries d'icônes des boutons, préparées à l'avance pour que le survol soit immédiat. */
 const ORBIT_SETS = Object.values(orbitIcons);
 
 /** Début et fin du défilement, en secondes après le clic. */
 const SCROLL_START = 0.3;
 const SCROLL_END = 1.4;
-/** Le temps de passer d'un bouton à l'autre sans que les icônes se rangent, en ms. */
-const LEAVE_DELAY = 200;
 /** Carte de contact : marges minimales avec le haut et le bas de l'écran (le coussin de billes dépasse un peu), en pixels, et durée de son effacement, en ms. */
 const CARD_TOP = 24;
 const CARD_BOTTOM = 24;
@@ -25,21 +23,20 @@ function watchTheme(onChange: () => void) {
 }
 
 /**
- * Relie la figure à la hero : elle suit le curseur sur tout le bloc
- * `[data-hero]`, y compris au-dessus du texte, et change d'état quand un lien
- * portant `data-agent-state` est survolé ou reçoit le focus ; une partie
- * de ses billes forme alors les icônes nommées par `data-agent-icons`.
+ * Les logos de la hero : ils tournent en anneau et se penchent vers
+ * le curseur sur tout le bloc `[data-hero]`, y compris au-dessus du texte. Quand
+ * un lien portant `data-agent-icons` est survolé ou reçoit le focus, ils se
+ * transforment en ceux de cette série et le restent ; `data-icons`, sur la hero, dit laquelle.
  *
- * À l'arrivée sur le site, les particules écrivent d'abord « Bonjour », puis
- * « Hello ». C'est le script en tête de la hero (index.astro) qui le décide en posant
+ * À l'arrivée sur le site, les billes écrivent d'abord « Bonjour », puis deviennent
+ * les logos. C'est le script en tête de la hero (index.astro) qui le décide en posant
  * `data-intro` ; tant que l'attribut est là, les textes latéraux attendent.
  */
 export default function HeroAgent() {
   const box = useRef<HTMLDivElement>(null);
   const figure = useRef<ParticleAgentHandle>(null);
   const dock = useRef<SectionDockHandle>(null);
-  const [state, setState] = useState<ParticleAgentState>('idle');
-  const [icons, setIcons] = useState<readonly ParticleIcon[]>();
+  const [icons, setIcons] = useState<readonly ParticleIcon[]>(orbitIcons.projets);
   const [greeting, setGreeting] = useState(() =>
     document.querySelector<HTMLElement>('[data-hero]')?.dataset.intro ? GREETING : undefined,
   );
@@ -77,37 +74,24 @@ export default function HeroAgent() {
       agent.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }));
     }, { signal });
 
-    let active: HTMLElement | undefined;
-    let leaving = 0;
-    signal.addEventListener('abort', () => clearTimeout(leaving));
-    for (const link of hero.querySelectorAll<HTMLElement>('[data-agent-state]')) {
-      const enter = () => {
-        clearTimeout(leaving);
-        active = link;
-        setState(link.dataset.agentState as ParticleAgentState);
-        setIcons(orbitIcons[link.dataset.agentIcons ?? '']);
-      };
-      const leave = () => {
-        if (active !== link) return;
-        clearTimeout(leaving);
-        leaving = window.setTimeout(() => {
-          active = undefined;
-          setState('idle');
-          setIcons(undefined);
-        }, LEAVE_DELAY);
-      };
+    // Le dernier bouton survolé garde la main, même quand on le quitte.
+    const show = (series = 'projets') => {
+      hero.dataset.icons = series;
+      setIcons(orbitIcons[series]);
+    };
+    show();
+    for (const link of hero.querySelectorAll<HTMLElement>('[data-agent-icons]')) {
+      const enter = () => show(link.dataset.agentIcons);
       link.addEventListener('pointerenter', (event) => {
         if (event.pointerType !== 'touch') enter();
       }, { signal });
-      link.addEventListener('pointerleave', leave, { signal });
       link.addEventListener('focus', () => {
         if (link.matches(':focus-visible')) enter();
       }, { signal });
-      link.addEventListener('blur', leave, { signal });
     }
 
-    // La carte de contact : le personnage se transforme en carte, sur place, et
-    // redevient lui-même quand on la ferme. Rien d'autre ne bouge dans la page.
+    // La carte de contact : les logos se transforment en carte, sur place, et se
+    // reforment quand on la ferme. Rien d'autre ne bouge dans la page.
     // `data-card` vaut « opening », « open » ou « closing » ; absent, la carte est fermée.
     const card = document.querySelector<HTMLElement>('#coordonnees');
     const opener = hero.querySelector<HTMLElement>('[data-agent-card]');
@@ -115,7 +99,7 @@ export default function HeroAgent() {
     signal.addEventListener('abort', () => clearTimeout(hiding));
     const placeCard = () => {
       if (!card) return;
-      // Centrée sur le personnage, décalée seulement si elle sort de l'écran.
+      // Centrée sur l'anneau des logos, décalée seulement si elle sort de l'écran.
       card.style.setProperty('--shift', '0px');
       const { top, bottom } = card.getBoundingClientRect();
       const shift = Math.max(CARD_TOP - top, Math.min(0, window.innerHeight - CARD_BOTTOM - bottom));
@@ -125,16 +109,18 @@ export default function HeroAgent() {
       if (!card) return;
       clearTimeout(hiding);
       card.hidden = false;
+      // Au doigt, il n'y a pas eu de survol.
+      show('contact');
       placeCard();
       hero.dataset.card = 'opening';
       // Le fond d'abord, sous les billes ; le contenu quand elles l'ont dessiné.
       card.dataset.state = 'forming';
-      const show = () => { card.dataset.state = 'shown'; };
+      const reveal = () => { card.dataset.state = 'shown'; };
       const rest = () => { hero.dataset.card = 'open'; };
-      if (!figure.current?.become({ target: card, onArrive: show, onRest: rest })) {
+      if (!figure.current?.become({ target: card, onArrive: reveal, onRest: rest })) {
         // Sans les billes, qui en font le volume, la carte a un simple contour.
         card.dataset.plain = '';
-        show();
+        reveal();
         rest();
       }
       card.focus({ preventScroll: true });
@@ -241,9 +227,9 @@ export default function HeroAgent() {
     <div ref={box} className="absolute inset-0">
       <ParticleAgent
         ref={figure}
-        state={state}
         ink={ink}
-        icons={icons}
+        iconsOnly
+        icons={greeting ? undefined : icons}
         prepare={ORBIT_SETS}
         greeting={greeting}
         onGreetingEnd={endGreeting}

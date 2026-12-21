@@ -371,6 +371,8 @@ export type ParticleIcon = readonly ParticleIconPart[];
 
 /** The share of the body's grains that leave to form the icons. */
 const ICON_SHARE = 0.5;
+/** How wide an icon is, in shape units, when there is no figure. */
+const ALONE_SIZE = 0.42;
 /** How fast the icons go round once settled, in radians a second. */
 const ICON_SPEED = 0.7;
 /**
@@ -384,10 +386,10 @@ const ICON_WHIRL_END = 2.1;
 const ICON_MORPH = 0.85;
 const ICON_MORPH_WHIRL = 2;
 
-/** How round an icon's edges are: the radius of its rim, in pixels of a 240 px drawing. */
-const ICON_RIM = 26;
+/** How round an icon's edges are: the radius of its rim, in pixels of a 300 px drawing. */
+const ICON_RIM = 22;
 /** How much its outline is softened first, which rounds its corners, in the same pixels. */
-const ICON_SOFT = 5;
+const ICON_SOFT = 4;
 
 /**
  * `count` points on an icon made into a soft, swollen solid, front and back:
@@ -397,7 +399,7 @@ const ICON_SOFT = 5;
  * 0 front to 1 back, 0.5 the middle.
  */
 function buildIcon(icon: ParticleIcon, count: number): Shape | null {
-  const SIZE = 240;
+  const SIZE = 300;
   const sheet = document.createElement("canvas");
   sheet.width = sheet.height = SIZE;
   const ctx = sheet.getContext("2d", { willReadFrequently: true });
@@ -857,6 +859,8 @@ uniform float uPx;      // one CSS pixel, in shape units
 uniform float uDpr;
 uniform float uDensity; // light per grain; less when the figure is drawn small
 uniform float uIcons;   // 1 while some of the body's grains are out as icons
+uniform float uBust;    // 0 when there is no figure, only its icons
+uniform float uShow;    // 0 while grains that are part of nothing must not be seen
 uniform vec2 uKeep;     // the share of face grains shown: x on the small icons, y on a journey's large one
 uniform float uOrbit;   // how far round the figure they have gone, in radians
 uniform vec4 uTravel;   // x: gathered into the large icon, y: formed a contact card, z: faded out, w: the icon's yaw
@@ -882,6 +886,7 @@ const float HUG_CUT = ${HUG_CUT.toFixed(3)};
 const float HUG_SINK = 0.3;
 // The icons: how wide and how thick. Their speed is ICON_SPEED, in the engine.
 const float ICON_SIZE = 0.31;
+const float ALONE_SIZE = ${ALONE_SIZE.toFixed(3)};
 const float ICON_GAIN = ${ICON_GAIN.toFixed(3)};
 const float FACE_BOOST = ${FACE_BOOST.toFixed(3)};
 const float ICON_DEPTH = 0.067;
@@ -1310,9 +1315,14 @@ void main() {
   // Each leans to its own side, like things thrown in the air.
   float lean = 0.34 * sin(aIcon.w * 47.0 + 0.6) + 0.08 * sin(uTime * 0.9 + aIcon.w * 30.0);
   mat2 tilt = mat2(cos(lean), sin(lean), -sin(lean), cos(lean));
-  vec3 iconP = vec3(sin(orbit), -sin(ORBIT_TILT) * cos(orbit), cos(ORBIT_TILT) * cos(orbit)) * ORBIT_RADIUS;
-  iconP.y += CHIN + 0.44 + 0.02 * sin(uTime * 1.7 + aIcon.w * 20.0);
-  iconP += turn(vec3(tilt * aIcon.xy * ICON_SIZE, (0.5 - aIcon.z) * ICON_DEPTH), iconSpin) + drift * 0.005;
+  // With no figure to go round they are larger, and their circle, seen more
+  // from the front, fills its place and leans toward the cursor.
+  float iconSize = mix(ALONE_SIZE, ICON_SIZE, uBust);
+  float circleTilt = mix(1.05, ORBIT_TILT, uBust);
+  vec3 iconP = vec3(sin(orbit), -sin(circleTilt) * cos(orbit), cos(circleTilt) * cos(orbit)) * mix(0.88, ORBIT_RADIUS, uBust);
+  iconP = turn(iconP, uHead * 0.9 * (1.0 - uBust));
+  iconP.y += (CHIN + 0.44) * uBust + 0.02 * sin(uTime * 1.7 + aIcon.w * 20.0);
+  iconP += turn(vec3(tilt * aIcon.xy, (0.5 - aIcon.z) * ICON_DEPTH / ICON_SIZE) * iconSize, iconSpin) + drift * mix(0.0008, 0.005, uBust);
   vec3 iconN = turn(vec3(tilt * aIconNor.xy, aIconNor.z), iconSpin);
   // In flight they swing round the body and spread, instead of sliding straight.
   float flight = 4.0 * iconW * (1.0 - iconW);
@@ -1496,7 +1506,7 @@ void main() {
   light *= mix(hem, mix(hem, 1.0, armA.z) * reaching, isLimb);
   light *= 0.85 + 0.15 * sin(uTime * 1.3 + aSeed.x * 40.0);
   // THE GREETING is flat light: none of the bust's shading or hem applies.
-  light = mix(light, (0.75 + 0.2 * sin(uTime * 1.3 + aSeed.x * 40.0)) * uDensity + near * 0.3, uWord * surface);
+  light = mix(light * uShow, (0.75 + 0.2 * sin(uTime * 1.3 + aSeed.x * 40.0)) * uDensity + near * 0.3, uWord * surface);
   // AN ICON is lit as a solid, from above-left like the bust, with the
   // greeting's grain. Skin that faces away is not drawn, nor is anything
   // behind the head.
@@ -1506,10 +1516,10 @@ void main() {
   vec2 iconSeen = iconP.xy * CAMERA / (CAMERA - iconP.z);
   float headT = (iconSeen.y - CHIN - 0.5) / 0.5;
   float headHalf = 0.37 * sqrt(max(1.0 - headT * headT, 0.0)) * (1.0 + 0.3 * headT);
-  float iconHidden = smoothstep(0.02, -0.06, iconP.z) * smoothstep(0.015, -0.005, abs(iconSeen.x) - headHalf) * step(abs(headT), 1.0);
+  float iconHidden = uBust * smoothstep(0.02, -0.06, iconP.z) * smoothstep(0.015, -0.005, abs(iconSeen.x) - headHalf) * step(abs(headT), 1.0);
   float iconRim = pow(1.0 - clamp(iconN.z, 0.0, 1.0), 2.4);
-  float iconLight = smoothstep(0.0, 0.12, iconN.z) * ICON_GAIN * (0.07 + 0.45 * iconKey * iconKey + 1.1 * iconRim)
-    * (0.85 + 0.2 * sin(uTime * 1.3 + aSeed.x * 40.0)) * mix(0.6, 1.0, smoothstep(-0.8, 0.3, iconP.z));
+  float iconLight = smoothstep(0.0, 0.12, iconN.z) * ICON_GAIN * (0.07 + 0.45 * iconKey * iconKey + mix(1.7, 1.1, uBust) * iconRim)
+    * (0.85 + 0.2 * sin(uTime * 1.3 + aSeed.x * 40.0)) * mix(mix(0.85, 0.6, uBust), 1.0, smoothstep(-0.8, 0.3, iconP.z));
   // Fewer, stronger grains on the flat face; every grain of the edges (see FACE_DENSITY).
   float iconFace = step(0.95, aIconNor.z);
   float shown = mix(1.0, step(fract(aSeed.x * 7.13 + aSeed.y), uKeep.x) * FACE_BOOST, iconFace);
@@ -1576,7 +1586,7 @@ void main() {
   // opaque each one is and by how many overlap.
   float bodySize = max(1.0, uSize * (0.8 + 0.7 * light) * persp * (0.75 + 0.5 * aSeed.y) * (1.0 + isRing * (1.0 + 3.0 * isDisc)));
   // The icons' grains are finer than the figure's: the icons are small.
-  bodySize *= mix(1.0, 0.72, max(iconW, leave));
+  bodySize = max(1.0, bodySize * mix(1.0, mix(0.6, 0.72, uBust), max(iconW, leave)));
   // Once a hand runs out across the page its grains keep a fixed size on
   // screen, whatever size the figure is drawn at.
   float fxSize = uDpr * (1.0 + 0.8 * aSeed.y);
@@ -1833,6 +1843,8 @@ interface Options {
    */
   rig?: { readonly current: Rig | null };
   /** Words the particles spell on arrival, in turn, before they become the figure. */
+  /** No figure: all its grains are the circling icons. */
+  iconsOnly?: boolean;
   greeting?: readonly string[];
   /** Called once, when the last word starts to turn into the figure. */
   onGreetingEnd?: () => void;
@@ -1849,7 +1861,7 @@ function compile(gl: WebGLRenderingContext, type: number, source: string) {
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
 /** Returns null where WebGL is unavailable; the page stands without it. */
-function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig, mouth, greeting, onGreetingEnd }: Options): FigureEngine | null {
+function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig, mouth, iconsOnly = false, greeting, onGreetingEnd }: Options): FigureEngine | null {
   const gl = canvas.getContext("webgl", { alpha: true, antialias: false, premultipliedAlpha: true });
   if (!gl) return null;
 
@@ -1867,7 +1879,8 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
   // are a great many particles and each is about a pixel. Fewer on small
   // screens: the figure is drawn smaller there, so the same count would only
   // pile grains on top of each other.
-  const surface = window.innerWidth < 640 ? 30000 : 70000;
+  // Without a figure they are all the icons': enough for the smallest details.
+  const surface = window.innerWidth < 640 ? (iconsOnly ? 49000 : 30000) : iconsOnly ? 112000 : 70000;
   const eyes = 2400;
   const rings = 18000;
   // Per arm: the tube, then the hand. The hand needs enough grains to draw a
@@ -1956,7 +1969,7 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
   let dockPoints: Float32Array | undefined;
   // The bust's points come in random order, so its first grains are an even
   // sample of the whole body: those are the ones the icons borrow.
-  const lent = Math.floor(surface * ICON_SHARE);
+  const lent = iconsOnly ? surface : Math.floor(surface * ICON_SHARE);
   const iconAt = new Float32Array(count * 4).fill(-1);
   const iconNor = new Float32Array(count * 3);
   const iconBuffer = attribute("aIcon", iconAt, gl.DYNAMIC_DRAW, 4);
@@ -1999,6 +2012,8 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
   const uLean = uniform("uLean");
   const uInk = uniform("uInk");
   const uIcons = uniform("uIcons");
+  const uBust = uniform("uBust");
+  const uShow = uniform("uShow");
   const uKeep = uniform("uKeep");
   const uTravel = uniform("uTravel");
   const uBig = uniform("uBig");
@@ -2300,6 +2315,8 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
     }
     vel.fill(0);
     lookX = lookY = 0;
+    // Every grain is an icon's: for now they belong to the place they stand in.
+    if (iconsOnly) iconWeight = 0;
     form = null;
   };
 
@@ -2505,10 +2522,12 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
     gl.uniform1f(uWord, wordWeight);
     gl.uniform1f(uWordAge, wordAge);
     gl.uniform1f(uIcons, iconWeight);
+    gl.uniform1f(uBust, iconsOnly ? 0 : 1);
+    gl.uniform1f(uShow, iconsOnly && !trip ? 0 : 1);
     // As dense as the figure: the small icons, and the large one a journey gathers into.
     const each = lent / Math.max(1, iconsBuilt?.length ?? 1);
     const big = Math.min(frame.width * 0.6, frame.height * 0.5);
-    gl.uniform2f(uKeep, iconKeep(frame.unit * 0.31, each), iconKeep(big, surface));
+    gl.uniform2f(uKeep, iconKeep(frame.unit * (iconsOnly ? ALONE_SIZE : 0.31), each), iconKeep(big, surface));
     gl.uniform1f(uOrbit, orbit);
     drawTrip();
     gl.uniform1f(uLevel, loud);
@@ -2609,10 +2628,12 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
 
     prepareIcons(sets) {
       const waiting = sets.flatMap((set) => set.map((icon) => [icon, Math.floor(lent / set.length)] as const));
+      // The first set at once, before anything moves.
+      for (const [icon, size] of waiting.splice(0, sets[0]?.length ?? 0)) iconShape(icon, size);
       const idle = window.requestIdleCallback ?? ((run: (deadline: { timeRemaining(): number }) => void) => setTimeout(() => run({ timeRemaining: () => 50 }), 200));
       // One icon at a time, and only when the frame has room for it.
       const next = (deadline: { timeRemaining(): number }) => {
-        while (waiting.length && deadline.timeRemaining() > 12 && !destroyed) {
+        while (waiting.length && deadline.timeRemaining() > 6 && !destroyed) {
           const [icon, size] = waiting.shift()!;
           iconShape(icon, size);
         }
@@ -2783,6 +2804,8 @@ export interface ParticleAgentProps {
    * Keep the array's identity stable between renders.
    */
   icons?: readonly ParticleIcon[];
+  /** Show no figure, only the icons, larger and circling an empty middle. Read on mount. */
+  iconsOnly?: boolean;
   /** Sets of icons that `icons` will show, to be made ahead of time. Read on mount. */
   prepare?: readonly (readonly ParticleIcon[])[];
   /** Called when the last word starts to turn into the figure, or cannot be shown. */
@@ -2803,6 +2826,7 @@ export function ParticleAgent({
   onGreetingEnd,
   ink = "white",
   icons,
+  iconsOnly = false,
   prepare,
   className,
 }: ParticleAgentProps) {
@@ -2818,11 +2842,11 @@ export function ParticleAgent({
   const held = useRef<HTMLElement | null>(null);
   const reform = useRef<() => void>(() => {});
   const remeasure = useRef<() => void>(() => {});
-  const intro = useRef({ greeting, onGreetingEnd, prepare });
+  const intro = useRef({ greeting, onGreetingEnd, prepare, iconsOnly });
   const reduced = useReducedMotion();
 
   useEffect(() => {
-    intro.current = { greeting, onGreetingEnd, prepare };
+    intro.current = { greeting, onGreetingEnd, prepare, iconsOnly };
     if (!greeting) engine.current?.endGreeting();
   }, [greeting, onGreetingEnd]);
 
@@ -2837,6 +2861,7 @@ export function ParticleAgent({
       reduced,
       pointer,
       level: loudness,
+      iconsOnly: intro.current.iconsOnly,
       greeting: intro.current.greeting,
       onGreetingEnd: done,
     });

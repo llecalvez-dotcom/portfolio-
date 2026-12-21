@@ -13,16 +13,16 @@ const featured = projects.filter(({ data }) => data.poster);
 const others = projects.filter(({ data }) => !data.poster);
 const experience = [
   {
+    name: 'Chanel',
+    role: 'Stage · 3 mois',
+    description: 'J’ai mis en place des automatisations pour faire circuler les données entre les fournisseurs et la maison mère.',
+  },
+  {
     name: 'Loon',
     url: 'https://loonagnecy.com',
     role: 'Freelance · 2 ans',
     description: 'Je crée des agents IA, des automatisations et des sites web.',
     work: ['posa', 'penser-demain', 'studio-marlowe'],
-  },
-  {
-    name: 'Chanel',
-    role: 'Stage RH · 3 mois',
-    description: 'J’ai mis en place des automatisations pour faire circuler les données entre les fournisseurs et la maison mère.',
   },
   {
     name: 'Eugenia School',
@@ -43,7 +43,7 @@ const skills = [
   { name: 'Data', description: 'Python, analyse de données publiques et scénarios de prévision des ventes.' },
   { name: 'Web', description: 'Sites vitrines et plateformes, de la maquette à la mise en ligne.' },
 ];
-/** Un projet cité dans le parcours : sa page, son site, ou son affiche plus haut. */
+/** Un projet cité dans le parcours : sa page, son site, ou son affiche plus bas. */
 const cited = (slug: string) => {
   const project = projects.find(p => slugOf(p) === slug);
   if (!project) throw new Error(`Projet inconnu dans le parcours : ${slug}`);
@@ -80,23 +80,11 @@ const cited = (slug: string) => {
     <div class="side pitch">
       <p>Étudiant à Eugenia School et freelance depuis 2 ans, je cherche une <strong>alternance en <span lang="en">Applied AI Engineering</span></strong> pour la prochaine année scolaire.</p>
       <div class="actions flex flex-wrap gap-3">
-        <a class="primary" href="#projets" data-agent-state="idle" data-agent-icons="projets">Voir les projets</a>
-        <a href="#contact" data-agent-state="listening" data-agent-icons="contact" data-agent-card aria-haspopup="dialog">Me contacter</a>
+        <a class="primary" href="#projets" data-agent-icons="projets">Voir les projets</a>
+        <a href="#contact" data-agent-icons="contact" data-agent-card aria-haspopup="dialog">Me contacter</a>
       </div>
     </div>
   </div>
-
-  <section id="projets" aria-labelledby="phares">
-    <h2 class="sr-only" id="phares">Projets phares</h2>
-    <div class="wall">
-      {featured.map(project => <Poster project={project} />)}
-    </div>
-  </section>
-
-  <section class="section" id="autres" aria-labelledby="titre-autres">
-    <h2 class="heading" id="titre-autres">Autres projets</h2>
-    <ProjectList projects={others} />
-  </section>
 
   <section class="section" id="parcours" aria-labelledby="titre-parcours">
     <h2 class="heading" id="titre-parcours">Parcours</h2>
@@ -121,6 +109,18 @@ const cited = (slug: string) => {
     <dl class="skills">
       {skills.map(({ name, description }) => <div><dt>{name}</dt><dd>{description}</dd></div>)}
     </dl>
+  </section>
+
+  <section id="projets" aria-labelledby="phares">
+    <h2 class="sr-only" id="phares">Projets phares</h2>
+    <div class="wall">
+      {featured.map(project => <Poster project={project} />)}
+    </div>
+  </section>
+
+  <section class="section" id="autres" aria-labelledby="titre-autres">
+    <h2 class="heading" id="titre-autres">Autres projets</h2>
+    <ProjectList projects={others} />
   </section>
 </Layout>
 
@@ -187,6 +187,22 @@ const cited = (slug: string) => {
     transition: color 160ms ease, background-color 160ms ease;
     outline-color: var(--color-ink);
   }
+  /* Une petite barre sous le bouton dont les logos tournent en ce moment. */
+  .actions a { position: relative; }
+  .actions a::after {
+    content: '';
+    position: absolute;
+    bottom: -0.5rem;
+    left: calc(50% - 1rem);
+    width: 2rem;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--color-ink);
+    scale: 0 1;
+    transition: scale 280ms cubic-bezier(0.2, 0.65, 0.25, 1);
+  }
+  .intro[data-icons='projets'] .actions a[data-agent-icons='projets']::after,
+  .intro[data-icons='contact'] .actions a[data-agent-icons='contact']::after { scale: 1; }
   .actions .primary, .actions a:not(.primary):hover { background: var(--color-ink); color: var(--color-paper); }
   .actions .primary:hover { color: var(--color-ink); background: var(--color-paper); }
   /* La figure occupe le centre ; ses épaules font 0,71 fois la hauteur du bloc. */
