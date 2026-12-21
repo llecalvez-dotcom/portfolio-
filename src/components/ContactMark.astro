@@ -1,0 +1,36 @@
+---
+/**
+ * L'arobase de la section Contact, au trait : des lignes parallèles qui suivent
+ * sa forme, comme les faisceaux des affiches. Chaque ligne est le bord d'un trait
+ * plus épais, évidé à la couleur du fond. Décorative et immobile.
+ */
+// Le « a » au centre, sa hampe, puis la boucle qui fait presque le tour.
+// Le « a » et la boucle sont bien séparés, pour que l'arobase se lise d'un coup d'œil.
+const at = 'M148 118a28 28 0 1 0-56 0a28 28 0 1 0 56 0M148 92V132C148 160 204 160 204 118A86 86 0 1 0 163 193.5';
+const widths = [24, 16, 8];
+---
+<svg class="mark" viewBox="0 0 240 240" aria-hidden="true">
+  {widths.map((w) => <>
+    <path d={at} stroke-width={w + 1.3} />
+    <path class="hollow" d={at} stroke-width={w} />
+  </>)}
+  <path d={at} stroke-width="1.3" />
+</svg>
+
+<style>
+  .mark {
+    --side: min(34vw, 52svh, 30rem);
+    flex: none;
+    width: var(--side);
+    height: var(--side);
+    overflow: visible;
+    fill: none;
+    stroke: var(--color-ink);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .hollow { stroke: var(--color-paper); }
+  @media (max-width: 51.99rem) {
+    .mark { --side: min(52vw, 28svh); }
+  }
+</style>

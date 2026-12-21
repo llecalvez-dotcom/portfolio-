@@ -1,0 +1,21 @@
+---
+import { bundle } from './bundle';
+/**
+ * posa : les ventes passées ondulent, se resserrent aujourd'hui, puis s'ouvrent
+ * en trois scénarios de prévision. Resserrées, les lignes ne s'emmêlent pas.
+ */
+interface Props { description: string; }
+const { description } = Astro.props;
+const split = [250, 196] as const;
+const past = bundle((k) => `M-10 ${226 + k}C40 ${226 + k} 70 ${170 + k} 120 ${176 + k}S200 ${222 + k} ${split[0]} ${split[1] + k * 0.22}`, 10, 7.6);
+const ahead = [-120, 0, 112].flatMap((rise) =>
+  bundle((k) => `M${split[0]} ${split[1] + k * 0.22}C330 ${split[1] + k * 0.22} 360 ${split[1] + rise + k} 510 ${split[1] + rise + k}`, 10, 7.6),
+);
+---
+<svg class="lines" viewBox="0 0 500 340" role="img" aria-label={description}>
+  {[...past, ...ahead].map((d) => <path d={d} />)}
+</svg>
+
+<style>
+  .lines { display: block; width: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; }
+</style>

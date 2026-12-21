@@ -7,8 +7,8 @@ import Loon from './art/Loon.astro';
 import loonLogo from './art/loon-logo.webp';
 import payfitLogo from './art/payfit-wordmark.svg?url';
 import Pipeline from './art/Pipeline.astro';
-import Scenarios from './art/Scenarios.astro';
-import Flow from './art/Flow.astro';
+import Posa from './art/Posa.astro';
+import Mcp from './art/Mcp.astro';
 import PayFit from './art/PayFit.astro';
 
 interface Props {
@@ -51,8 +51,8 @@ const Surface = href ? 'a' : 'div';
       {art === 'loon' && <Loon />}
       {art === 'pipeline' && <Pipeline />}
       {art === 'agents' && agents && <AgentArchways names={agents} description={alt || title} />}
-      {art === 'sales' && <Scenarios description={alt || title} />}
-      {art === 'mcp' && diagram && <Flow labels={diagram} />}
+      {art === 'sales' && <Posa description={alt || title} />}
+      {art === 'mcp' && diagram && <Mcp labels={diagram} />}
       {art === 'payfit' && <PayFit description={alt || title} />}
       {art === 'type' && <div class="letterform" aria-hidden="true">{title.slice(0, 1)}</div>}
     </div>
@@ -150,12 +150,9 @@ const Surface = href ? 'a' : 'div';
   }
   .loon .poster-name img { width: 29cqw; height: auto; }
   .sales .poster-name { font-size: clamp(3.625rem, 15cqw, 6.25rem); }
-  .sales .artwork {
-    padding: 0 0 1.6rem;
-    margin-top: 0.5rem;
-  }
   .mcp .poster-name { font-size: clamp(2.65rem, 11.6cqw, 4.75rem); }
-  .mcp .artwork { padding-inline: 10%; }
+  /* Les dessins de posa et du serveur MCP débordent sur les bords, comme une affiche. */
+  :is(.mcp, .sales) .artwork { padding: 0 0 1.6rem; margin-top: 0.5rem; }
   .payfit .poster-name img { width: 3.2em; max-width: 100%; height: auto; }
   .payfit .artwork { padding-inline: 0; }
   .payfit p { max-width: 40ch; }
@@ -194,9 +191,6 @@ const Surface = href ? 'a' : 'div';
       line-height: 1.2;
     }
     .wide p { max-width: 28ch; }
-    .mcp .artwork { padding-block: 12%; }
-    .loon .artwork { padding: 0 var(--pad) var(--pad); }
-    .sales .artwork { padding-bottom: 1rem; }
     .agents .artwork { padding-top: 2.25rem; }
     .agents .poster-name { font-size: 12.85cqw; }
     .payfit .artwork { padding-block: 2rem; }
@@ -205,6 +199,6 @@ const Surface = href ? 'a' : 'div';
     .poster-content .poster-name { font-size: 15.4cqw; }
     .wide .meta { flex-basis: 100%; }
     .wide .poster-link { min-height: 2.25em; }
-    .mcp .artwork, .agents .artwork { padding-inline: 5%; }
+    .agents .artwork { padding-inline: 5%; }
   }
 </style>

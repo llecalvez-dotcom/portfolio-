@@ -1,15 +1,26 @@
 ---
-/** Les deux « o » décalés du logo Loon, en anneaux. */
-const rings = Array.from({ length: 10 }, (_, i) => 62 + i * 9.6);
-const letters = [[222, 208], [388, 292]];
+/**
+ * Loon (« plongeon » en anglais) : les ondes que laisse l'oiseau en touchant
+ * l'eau, vues en perspective. Elles naissent derrière le texte de l'affiche.
+ */
+const center = [404, 236] as const;
+// De plus en plus espacées en s'éloignant, comme de vraies ondes ; la plus petite
+// reste assez large pour ne pas se fondre avec ses voisines.
+const radii = Array.from({ length: 17 }, (_, i) => 24 * 1.19 ** i);
 ---
-<svg viewBox="0 0 610 500" aria-hidden="true" fill="none" stroke="currentColor">
-  {letters.map(([x, y]) => <g>{rings.map(r => <circle cx={x} cy={y} r={r} stroke-width="3.1" />)}</g>)}
+<svg class="lines" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Des ondes concentriques s'étendent à la surface de l'eau, depuis le point où l'oiseau a plongé.">
+  {radii.map((r) => <ellipse cx={center[0]} cy={center[1]} rx={r} ry={r * 0.3} />)}
 </svg>
 
 <style>
-  svg { display: block; width: 100%; height: 100%; }
-  g { transition: transform 380ms ease; }
-  :global(.poster:is(:hover, :focus-within)) g:first-child { transform: translate(12px, 8px); }
-  :global(.poster:is(:hover, :focus-within)) g:last-child { transform: translate(-12px, -8px); }
+  .lines {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.35;
+    /* Les ondes sortent de derrière le texte. */
+    mask-image: linear-gradient(to right, transparent 4%, #000 34%);
+  }
 </style>

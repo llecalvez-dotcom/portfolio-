@@ -1,48 +1,39 @@
 ---
-/* Each section of the pipe is a rotated ellipse. The whole mesh is rendered at build time. */
-const sections = Array.from({ length: 53 }, (_, index) => {
-  const t = index / 52;
-  const phase = Math.cos(2 * Math.PI * t);
-  const x = (165 + 520 * t).toFixed(1);
-  const y = (526 - 550 * t).toFixed(1);
-  return {
-    transform: `translate(${x} ${y}) rotate(${(132 - 207 * t).toFixed(1)})`,
-    rx: (247 - 50 * phase).toFixed(1),
-    ry: (100 + 20 * phase).toFixed(1),
-  };
+/**
+ * Horizons Secure : des lignes d'horizon s'écartent autour d'une zone protégée,
+ * marquée d'un bouclier. Aucune ne la traverse : les données y sont à l'abri.
+ */
+const [cx, cy] = [404, 200];
+const width = 165;
+const gap = 64;
+// La demi-hauteur du vide à l'abscisse x : une ellipse.
+const hollow = (x: number) => gap * Math.sqrt(Math.max(0, 1 - ((x - cx) / width) ** 2));
+const lines = Array.from({ length: 30 }, (_, i) => {
+  // Aucune ligne au centre exact : chacune sait de quel côté s'écarter.
+  const offset = (i - 14.5) * 12.6;
+  const points = Array.from({ length: 121 }, (_, n) => {
+    const x = n * 5;
+    const y = cy + Math.sign(offset) * (Math.abs(offset) + hollow(x) * Math.exp(-Math.abs(offset) / 120));
+    return `${x} ${y.toFixed(1)}`;
+  });
+  return `M${points.join('L')}`;
 });
 ---
-<svg
-  aria-hidden="true"
-  focusable="false"
-  viewBox="0 0 800 520"
-  preserveAspectRatio="xMidYMid slice"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
->
-  {sections.map((section) => <ellipse {...section} />)}
+<svg class="lines" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Des lignes d'horizon s'écartent autour d'une zone protégée par un bouclier ; aucune ne la traverse.">
+  {lines.map((d) => <path d={d} />)}
+  <path class="shield" d={`M${cx} ${cy - 34}l26 10v20c0 18-11 31-26 36-15-5-26-18-26-36v-20Z`} />
 </svg>
 
 <style>
-  svg {
+  .lines {
     display: block;
     width: 100%;
     height: 100%;
-    transform: scale(1.01);
-    transition: transform 450ms cubic-bezier(0.25, 0.62, 0.27, 1);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.3;
+    stroke-linejoin: round;
+    mask-image: linear-gradient(to right, transparent 4%, #000 34%);
   }
-  :global(.poster:not(.case-header):is(:hover, :focus-within)) svg {
-    transform: scale(1.055) rotate(2.5deg);
-  }
-  @media (max-width: 51.99rem) {
-    svg {
-      height: auto;
-      overflow: visible;
-      transform: translate(10%, 3%) rotate(28deg) scale(1.14);
-    }
-    :global(.poster:not(.case-header):is(:hover, :focus-within)) svg {
-      transform: translate(10%, 3%) rotate(30deg) scale(1.19);
-    }
-  }
+  .shield { stroke-width: 1.6; }
 </style>

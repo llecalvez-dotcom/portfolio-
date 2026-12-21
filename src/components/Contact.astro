@@ -1,6 +1,6 @@
 ---
 import { externalLinkAttrs } from '../links';
-import ContactGrain from './ContactGrain.astro';
+import ContactMark from './ContactMark.astro';
 import { profile } from '../config';
 const links = Object.entries(profile.links).filter(([, url]) => Boolean(url));
 
@@ -28,7 +28,7 @@ const facts = [
         </div>
       )}
     </div>
-    {full && <ContactGrain />}
+    {full && <ContactMark />}
   </div>
   {full && (
     <dl class="facts">

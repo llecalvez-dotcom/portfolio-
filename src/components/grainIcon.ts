@@ -1,4 +1,4 @@
-import { DOCK_RADIUS, GRAIN_CHANCE, TRAVEL_PITCH as POSE_PITCH, TRAVEL_YAW as POSE_YAW, projectTravelShape, type Shape } from './ui/particle-agent';
+import { GRAIN_CHANCE, GRAIN_PX, iconKeep, TRAVEL_PITCH as POSE_PITCH, TRAVEL_YAW as POSE_YAW, projectTravelShape, type Shape } from './ui/particle-agent';
 
 /**
  * Une icône en volume, faite de billes, dessinée dans un canvas. Elle tourne
@@ -34,8 +34,8 @@ const MORPH = 0.55;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-/** `radius` : le rayon d'une bille, en part de la largeur de l'icône. */
-export function createGrainIcon(canvas: HTMLCanvasElement, first: Shape, radius = DOCK_RADIUS): GrainIcon {
+/** Les billes ont la taille et l'éclairage de celles du personnage, quelle que soit la taille de l'icône. */
+export function createGrainIcon(canvas: HTMLCanvasElement, first: Shape): GrainIcon {
   const ctx = canvas.getContext('2d')!;
   const current: Shape = { pos: first.pos.slice(), nor: first.nor.slice() };
   const seen = new Float32Array(first.pos.length);
@@ -49,11 +49,14 @@ export function createGrainIcon(canvas: HTMLCanvasElement, first: Shape, radius 
   let size = 1, sizeSpeed = 0;
   let lookX = 0, lookY = 0, aimX = 0, aimY = 0;
   let sheet: ImageData | null = null;
+  /** Ce que chaque pixel a reçu de lumière, de 0 à 1, avant de passer dans l'image. */
+  let cover = new Float32Array(0);
 
   const project = (out: Float32Array) => {
     const yaw = turn + 0.2 * Math.sin(clock * 1.15) + swing + lookX * 0.35;
     const pitch = 0.1 * Math.sin(clock * 1.7) + lookY * 0.25 + Math.abs(swing) * 0.12;
-    projectTravelShape(current, POSE_YAW + yaw, POSE_PITCH + pitch, out);
+    // Autant de billes visibles au pixel que le personnage, quelle que soit la taille.
+    projectTravelShape(current, POSE_YAW + yaw, POSE_PITCH + pitch, out, iconKeep(canvas.clientWidth / ROOM, current.pos.length / 3));
     // Étirée en hauteur quand elle s'affine, comme un objet élastique.
     const tall = size, wide = 2 - size;
     const bob = 0.018 * Math.sin(clock * 2.1);
@@ -110,38 +113,50 @@ export function createGrainIcon(canvas: HTMLCanvasElement, first: Shape, radius 
     if (canvas.width !== side || !sheet) {
       canvas.width = canvas.height = side;
       sheet = ctx.createImageData(side, side);
+      cover = new Float32Array(side * side);
     }
     const [r, g, b] = (getComputedStyle(canvas).color.match(/[\d.]+/g) ?? [0, 0, 0]).map(Number);
     const { data } = sheet;
-    data.fill(0);
+    cover.fill(0);
     project(seen);
     const scale = side / ROOM;
     const edge = (side - scale) / 2;
-    // Des billes de quelques pixels, aux coins coupés dès que cela se voit. On mélange deux tailles entières pour couvrir autant de surface
-    // quelle que soit la largeur de l'icône.
-    const ideal = Math.max(1, scale * radius * 2.15);
-    const small = Math.floor(ideal);
-    const larger = (ideal ** 2 - small ** 2) / (2 * small + 1);
+    let left = side, right = 0, top = side, bottom = 0;
+    // Comme le personnage : chaque bille est un peu transparente, plus grosse
+    // là où elle éclaire, et elles s'additionnent.
     for (let i = 0; i < seen.length; i += 3) {
-      const alpha = seen[i + 2] * 255;
-      if (alpha < 2) continue;
-      // À contresens de la présence, pour que les deux tirages soient indépendants.
-      const grain = GRAIN_CHANCE[GRAIN_CHANCE.length - 1 - (i / 3) % GRAIN_CHANCE.length] < larger ? small + 1 : small;
-      const x0 = Math.round(edge + seen[i] * scale - grain / 2);
-      const y0 = Math.round(edge + seen[i + 1] * scale - grain / 2);
-      if (x0 < 0 || y0 < 0 || x0 + grain > side || y0 + grain > side) continue;
-      for (let y = y0; y < y0 + grain; y++) {
-        for (let x = x0; x < x0 + grain; x++) {
-          if (grain > 2 && (x - x0 - (grain - 1) / 2) ** 2 + (y - y0 - (grain - 1) / 2) ** 2 > grain ** 2 / 4) continue;
-          const at = (y * side + x) * 4;
-          if (data[at + 3] >= alpha) continue;
-          data[at] = r;
-          data[at + 1] = g;
-          data[at + 2] = b;
-          data[at + 3] = alpha;
+      const light = Math.min(1, seen[i + 2]);
+      if (light < 0.004) continue;
+      // Pas le même tirage que celui qui choisit les billes visibles.
+      const chance = GRAIN_CHANCE[GRAIN_CHANCE.length - 1 - (i / 3) % GRAIN_CHANCE.length];
+      const across = GRAIN_PX * (0.8 + 0.7 * light) * (0.75 + 0.5 * chance) * ratio;
+      const n = Math.max(1, Math.round(across));
+      // Un point au cœur plein, comme ceux du personnage, pas un carré délavé.
+      const alpha = light;
+      const x0 = Math.round(edge + seen[i] * scale - n / 2);
+      const y0 = Math.round(edge + seen[i + 1] * scale - n / 2);
+      if (x0 < 0 || y0 < 0 || x0 + n > side || y0 + n > side) continue;
+      left = Math.min(left, x0); right = Math.max(right, x0 + n);
+      top = Math.min(top, y0); bottom = Math.max(bottom, y0 + n);
+      for (let y = y0; y < y0 + n; y++) {
+        for (let x = x0, at = y * side + x0; x < x0 + n; x++, at++) {
+          if (n > 2 && (x - x0 - (n - 1) / 2) ** 2 + (y - y0 - (n - 1) / 2) ** 2 > (n * n) / 4) continue;
+          cover[at] += alpha * (1 - cover[at]);
         }
       }
     }
+    data.fill(0);
+    for (let y = top; y < bottom; y++) {
+      for (let x = left, at = y * side + left; x < right; x++, at++) {
+        const a = cover[at];
+        if (!a) continue;
+        data[at * 4] = r;
+        data[at * 4 + 1] = g;
+        data[at * 4 + 2] = b;
+        data[at * 4 + 3] = a * 255;
+      }
+    }
+    ctx.putImageData(sheet, 0, 0);
     ctx.putImageData(sheet, 0, 0);
   };
 

@@ -1,0 +1,16 @@
+---
+import { bundle } from './bundle';
+/** Serveur MCP : trois faisceaux, trois assistants, se nouent en un seul point puis repartent ensemble vers le CRM. */
+const knot = [300, 170] as const;
+const incoming = [40, 170, 300].flatMap((y) =>
+  bundle((k) => `M-10 ${y + k}C150 ${y + k} 210 ${knot[1]} ${knot[0]} ${knot[1]}`, 6, 7),
+);
+const outgoing = bundle((k) => `M${knot[0]} ${knot[1]}C360 ${knot[1]} 390 ${knot[1] + k * 1.6} 510 ${knot[1] + k * 1.6}`, 10, 7);
+---
+<svg class="lines" viewBox="0 0 500 340" role="img" aria-label="Trois faisceaux de lignes se nouent en un seul point, puis repartent ensemble en un seul faisceau.">
+  {[...incoming, ...outgoing].map((d) => <path d={d} />)}
+</svg>
+
+<style>
+  .lines { display: block; width: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.8; }
+</style>

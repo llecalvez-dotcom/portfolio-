@@ -4,6 +4,8 @@ import SectionDock, { type SectionDockHandle, isDestination } from './SectionDoc
 import { orbitIcons } from './orbitIcons';
 
 const GREETING = ['Bonjour', 'Hello'];
+/** Les séries d'icônes des boutons, préparées à l'avance pour que le survol soit immédiat. */
+const ORBIT_SETS = Object.values(orbitIcons);
 
 /** Début et fin du défilement, en secondes après le clic. */
 const SCROLL_START = 0.3;
@@ -242,6 +244,7 @@ export default function HeroAgent() {
         state={state}
         ink={ink}
         icons={icons}
+        prepare={ORBIT_SETS}
         greeting={greeting}
         onGreetingEnd={endGreeting}
         className="absolute inset-0"
