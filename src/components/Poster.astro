@@ -25,13 +25,14 @@ const Element = header ? 'header' : 'article';
 const Heading = header ? 'h1' : 'h3';
 const href = header ? undefined : hasPage(project) ? projectPath(project) : link?.url;
 const Surface = href ? 'a' : 'div';
+const linkAttrs = externalLinkAttrs(href, Astro.site ?? Astro.url);
 ---
 <Element
   id={slug}
   class:list={['poster', art, { wide: art === 'pipeline' || art === 'loon', 'case-header': header }]}
   style={`--paper:${background};--print:${ink};view-transition-name:poster-${slug}`}
 >
-  <Surface class="surface" href={href} {...externalLinkAttrs(href, Astro.site ?? Astro.url)}>
+  <Surface class="surface" href={href} {...linkAttrs}>
     <div class="poster-content">
       <div class="meta flex flex-wrap items-center justify-between gap-2">
         <span>{label}</span>
@@ -45,7 +46,7 @@ const Surface = href ? 'a' : 'div';
             : <BrandText text={title} />}
       </Heading>
       <p>{summary}</p>
-      {href && <span class="poster-link">{hasPage(project) ? 'Voir le projet' : <span><BrandText text={link?.label ?? ''} /></span>}</span>}
+      {href && <span class:list={['poster-link', 'text-link', { 'link-external': linkAttrs.target === '_blank' }]}>{hasPage(project) ? 'Voir le projet' : <span><BrandText text={link?.label ?? ''} /></span>}</span>}
     </div>
     <div class="artwork">
       {art === 'loon' && <Loon />}
@@ -111,11 +112,7 @@ const Surface = href ? 'a' : 'div';
     font-weight: 560;
     min-height: 2.75rem;
     margin-top: 1rem;
-    text-underline-offset: 0.25em;
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
   }
-  .surface:is(:hover, :focus-visible) .poster-link { text-decoration-thickness: 2px; }
   .artwork {
     display: grid;
     align-items: center;

@@ -35,6 +35,9 @@
     --section-gap: clamp(4.5rem, 8.6vw, 9.5rem);
     --header-height: clamp(4.625rem, 6.7vw, 6.5rem);
     --poster-gap: clamp(0.875rem, 1.5vw, 1.625rem);
+    --arrow-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 8h10.75M8.5 3.25 13.25 8 8.5 12.75'/%3E%3C/svg%3E");
+    --arrow-external: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 12.5 12.5 3.5M5 3.5h7.5V11'/%3E%3C/svg%3E");
+    --arrow-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.5v10.75M3.25 8.5 8 13.25l4.75-4.75'/%3E%3C/svg%3E");
     font-family: var(--font-sans);
     color: var(--color-ink);
     background-color: var(--color-paper);
@@ -112,13 +115,36 @@
   }
 
   .text-link {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.21em;
+    text-decoration: none;
   }
 
-  .text-link:is(:hover, :focus-visible) {
-    text-decoration-thickness: 0.095em;
+  .text-link::after {
+    content: '';
+    display: inline-block;
+    flex: none;
+    width: 0.85em;
+    height: 0.85em;
+    margin-inline-start: 0.3em;
+    vertical-align: -0.04em;
+    background: currentColor;
+    mask: var(--link-arrow, var(--arrow-right)) center / contain no-repeat;
+    transition: translate 160ms ease;
+  }
+
+  .text-link:is([target='_blank'], [href^='mailto:'], .link-external) {
+    --link-arrow: var(--arrow-external);
+    --arrow-shift: 0.12em -0.12em;
+  }
+  .text-link:is([download], .link-download) {
+    --link-arrow: var(--arrow-down);
+    --arrow-shift: 0 0.12em;
+  }
+  .text-link[href='#haut'] { --link-arrow: var(--arrow-down); --arrow-shift: 0 -0.12em; }
+  .text-link[href='#haut']::after { rotate: 180deg; }
+  .text-link:has(> img) { display: inline-flex; align-items: center; max-width: 100%; }
+
+  .text-link:is(:hover, :focus-visible)::after, a:is(:hover, :focus-visible) .text-link::after {
+    translate: var(--arrow-shift, 0.15em 0);
   }
 
   .skip-link {

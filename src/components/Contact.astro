@@ -21,7 +21,7 @@ const facts = [
     <div>
       <h2 class="heading">Contact</h2>
       {full && <p class="lead">Une alternance à proposer, un projet à lancer ou simplement une idée à creuser ? Écrivez-moi.</p>}
-      <a class="email" href={`mailto:${profile.email}`}>{profile.email}</a>
+      <a class="email text-link" href={`mailto:${profile.email}`}>{profile.email}</a>
       <div class="links">
         {links.map(([label, url]) => <a class="text-link" href={url} {...externalLinkAttrs(url, Astro.site ?? Astro.url)}>{label}</a>)}
         <a class="text-link" href={profile.cv} target="_blank" rel="noopener">Voir mon CV</a>
@@ -58,11 +58,6 @@ const facts = [
     font-weight: 540;
     line-height: 1.16;
     overflow-wrap: anywhere;
-  }
-  .email:is(:hover, :focus-visible) {
-    text-decoration: underline;
-    text-decoration-thickness: 0.05em;
-    text-underline-offset: 0.15em;
   }
   .links {
     display: flex;

@@ -41,7 +41,7 @@ const deck = `/presentations/${slugOf(project)}`;
       <section class="deck" aria-labelledby="presentation">
         <div class="deck-head">
           <h2 id="presentation">Présentation</h2>
-          <a class="text-link" href={`${deck}.pdf`}>Télécharger le PDF</a>
+          <a class="text-link link-download" href={`${deck}.pdf`}>Télécharger le PDF</a>
         </div>
         <Carousel deck={deck} slides={slides} />
       </section>
@@ -49,7 +49,7 @@ const deck = `/presentations/${slugOf(project)}`;
   </article>
   {project.id !== next.id && (
     <a class="next" href={projectPath(next)} style={`--paper:${next.data.poster?.background};--print:${next.data.poster?.ink}`}>
-      <span>Projet suivant</span>
+      <span class="text-link">Projet suivant</span>
       <strong>{next.data.title}</strong>
     </a>
   )}
@@ -99,11 +99,6 @@ const deck = `/presentations/${slugOf(project)}`;
     line-height: 1.04;
     font-weight: 660;
     letter-spacing: -0.046em;
-  }
-  .next:is(:hover, :focus-visible) strong {
-    text-decoration: underline;
-    text-decoration-thickness: 0.045em;
-    text-underline-offset: 0.12em;
   }
   @media (max-width: 48rem) {
     section { grid-template-columns: 1fr; gap: 1.25rem; }

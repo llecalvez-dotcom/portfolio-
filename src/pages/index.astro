@@ -63,7 +63,7 @@ const cited = (slug: string) => {
   title="Léon Le Calvez — Alternance en Applied AI Engineering"
   description="Étudiant à Eugenia School et freelance depuis 2 ans, je cherche une alternance en Applied AI Engineering. Découvrez mes projets et mon parcours."
 >
-  <div class="intro" data-hero>
+  <div class="intro" data-hero data-icons="projets">
     <script is:inline>
       // « Bonjour », « Hello » : l'introduction se joue à l'arrivée ou au rechargement, pas en revenant d'une page du site.
       (function (hero) {
@@ -87,7 +87,7 @@ const cited = (slug: string) => {
     <div class="side pitch">
       <p>Étudiant à Eugenia School et freelance depuis 2 ans, je cherche une <strong>alternance en <span lang="en">Applied AI Engineering</span></strong> pour la prochaine année scolaire.</p>
       <div class="actions flex flex-wrap gap-3">
-        <a class="primary" href="#projets" data-agent-icons="projets">Voir les projets</a>
+        <a href="#projets" data-agent-icons="projets">Voir les projets</a>
         <a href="#contact" data-agent-icons="contact" data-agent-card aria-haspopup="dialog">Me contacter</a>
       </div>
     </div>
@@ -187,31 +187,20 @@ const cited = (slug: string) => {
     min-height: 3.15rem;
     padding-inline: clamp(1.15rem, 1.9vw, 2rem);
     border: 1px solid var(--color-ink);
-    border-radius: 0.22rem;
+    border-radius: 2rem;
     font-size: 1rem;
     font-weight: 580;
     letter-spacing: -0.025em;
     transition: color 160ms ease, background-color 160ms ease;
     outline-color: var(--color-ink);
   }
-  /* Une petite barre sous le bouton dont les logos tournent en ce moment. */
-  .actions a { position: relative; }
-  .actions a::after {
-    content: '';
-    position: absolute;
-    bottom: -0.5rem;
-    left: calc(50% - 1rem);
-    width: 2rem;
-    height: 2px;
-    border-radius: 1px;
+  .actions a:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--color-ink) 8%, transparent); }
+  /* Le bouton plein suit la série de logos affichée dans la hero. */
+  .intro[data-icons='projets'] .actions a[data-agent-icons='projets'],
+  .intro[data-icons='contact'] .actions a[data-agent-icons='contact'] {
     background: var(--color-ink);
-    scale: 0 1;
-    transition: scale 280ms cubic-bezier(0.2, 0.65, 0.25, 1);
+    color: var(--color-paper);
   }
-  .intro[data-icons='projets'] .actions a[data-agent-icons='projets']::after,
-  .intro[data-icons='contact'] .actions a[data-agent-icons='contact']::after { scale: 1; }
-  .actions .primary, .actions a:not(.primary):hover { background: var(--color-ink); color: var(--color-paper); }
-  .actions .primary:hover { color: var(--color-ink); background: var(--color-paper); }
   /* La figure occupe le centre ; ses épaules font 0,71 fois la hauteur du bloc. */
   @media (min-width: 68rem) {
     .intro {
