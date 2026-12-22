@@ -183,6 +183,12 @@
        au-dessus du balayage. Blanchies, elles s'inversent selon la couleur qu'elles survolent. */
     & .figure canvas { view-transition-name: grains !important; }
     & .section-dock > button canvas { view-transition-name: dock-grains !important; }
+    /* Le décor de saison aussi, dans des teintes lisibles sur les deux couleurs (saisons/index.js). */
+    & .saison-ciel { view-transition-name: saison-ciel !important; view-transition-class: saison; }
+    & .saison-bord { view-transition-name: var(--saison-nom) !important; view-transition-class: saison; }
+    &::view-transition-group(.saison) { animation: none; }
+    &::view-transition-old(.saison) { display: none; }
+    &::view-transition-new(.saison) { animation: none; mix-blend-mode: normal; }
     &::view-transition-group(grains), &::view-transition-group(dock-grains) { animation: none; mix-blend-mode: difference; }
     &::view-transition-old(grains), &::view-transition-old(dock-grains) { display: none; }
     &::view-transition-new(grains), &::view-transition-new(dock-grains) { animation: none; mix-blend-mode: normal; filter: brightness(0) invert(1); }

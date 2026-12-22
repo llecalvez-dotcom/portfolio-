@@ -1,0 +1,20 @@
+/* ── Décor de saison : ne capte jamais les clics ── */
+.saison-ciel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 8; /* devant le contenu, derrière le bouton de navigation par section (9) */
+  pointer-events: none;
+}
+.saison-bord {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  max-width: none;
+  pointer-events: none;
+}
+.saison-main, .saison-main * { cursor: grab !important; }
+.saison-tient, .saison-tient * { cursor: grabbing !important; user-select: none; }
+.saison-bouton { min-height: 1.75rem; transition: color 160ms ease; }
+.saison-bouton:hover { color: var(--color-ink); }

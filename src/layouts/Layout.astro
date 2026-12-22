@@ -64,5 +64,12 @@ const person = {
       <slot />
     </main>
     <Contact full={Astro.url.pathname === '/'} />
+    <script>
+      // Décor de saison : chargé une fois la page affichée et au calme.
+      const decorate = () => { import('../saisons/index.js').catch(() => { /* décor facultatif */ }); };
+      const whenIdle = () => ('requestIdleCallback' in window ? requestIdleCallback(decorate, { timeout: 2500 }) : setTimeout(decorate, 300));
+      if (document.readyState === 'complete') whenIdle();
+      else addEventListener('load', whenIdle, { once: true });
+    </script>
   </body>
 </html>

@@ -16,7 +16,7 @@ const facts = [
 ];
 ---
 
-<footer id="contact" class="wrap">
+<footer id="contact" class="wrap" data-saison={full ? undefined : 'sol'}>
   <div class="main">
     <div>
       <h2 class="heading">Contact</h2>
@@ -31,7 +31,7 @@ const facts = [
     {full && <ContactMark />}
   </div>
   {full && (
-    <dl class="facts">
+    <dl class="facts" data-saison="sol">
       {facts.map(({ name, description }) => <div><dt>{name}</dt><dd>{description}</dd></div>)}
     </dl>
   )}
