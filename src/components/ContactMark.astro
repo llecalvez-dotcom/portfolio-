@@ -1,20 +1,58 @@
 ---
 /**
- * L'arobase de la section Contact, au trait : des lignes parallèles qui suivent
- * sa forme, comme les faisceaux des affiches. Chaque ligne est le bord d'un trait
- * plus épais, évidé à la couleur du fond. Décorative et immobile.
+ * L'avion en papier de la section Contact : le message qui part. Sa traînée est un
+ * faisceau de lignes, comme l'affiche posa : elle fait une boucle, puis se resserre
+ * sous l'avion. Décoratif et immobile.
  */
-// Le « a » au centre, sa hampe, puis la boucle qui fait presque le tour.
-// Le « a » et la boucle sont bien séparés, pour que l'arobase se lise d'un coup d'œil.
-const at = 'M148 118a28 28 0 1 0-56 0a28 28 0 1 0 56 0M148 92V132C148 160 204 160 204 118A86 86 0 1 0 163 193.5';
-const widths = [24, 16, 8];
+type Point = [number, number];
+const mix = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+const line = (points: Point[]) => 'M' + points.map(([x, y]) => `${+x.toFixed(1)} ${+y.toFixed(1)}`).join('L');
+
+// La ligne du milieu, en trois courbes de Bézier.
+const curves: Point[][] = [
+  [[2, 206], [44, 232], [132, 222], [140, 164]],
+  [[140, 164], [145, 124], [88, 116], [84, 154]],
+  [[84, 154], [80, 196], [142, 190], [163, 107]],
+];
+const steps = 44;
+const middle = curves.flatMap(([a, b, c, d], i) => Array.from({ length: steps + (i === 2 ? 1 : 0) }, (_, k) => {
+  const t = k / steps;
+  const e = mix(b, c, t);
+  return mix(mix(mix(a, b, t), e, t), mix(e, mix(c, d, t), t), t);
+}));
+const last = middle.length - 1;
+// Le chemin déjà fait en chaque point, de 0 au départ à 1 sous l'avion.
+const travelled = [0];
+for (let i = 1; i <= last; i++) travelled.push(travelled[i - 1] + Math.hypot(middle[i][0] - middle[i - 1][0], middle[i][1] - middle[i - 1][1]));
+const progress = travelled.map((d) => d / travelled[last]);
+// Une ligne du faisceau : la ligne du milieu, décalée de plus en plus peu vers l'avion.
+const strand = (rank: number) => middle.map(([x, y], i): Point => {
+  const from = middle[Math.max(0, i - 1)];
+  const to = middle[Math.min(last, i + 1)];
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  const shift = (rank * (3.1 * (1 - progress[i]) ** 0.8 + 1.5)) / length;
+  return [x - (to[1] - from[1]) * shift, y + (to[0] - from[0]) * shift];
+});
+const strands = [-3, -2, -1, 0, 1, 2, 3].map(strand);
+// La fin de la boucle passe par-dessus le début : un aplat couleur du fond les sépare.
+const cross = progress.findIndex((p) => p >= 0.52);
+const under = strands.map((s) => line(s.slice(0, cross + 1)));
+const over = strands.map((s) => line(s.slice(cross)));
+const band = line([...strands[0].slice(cross), ...strands[6].slice(cross).reverse()]) + 'Z';
+
+const nose: Point = [234, 8];
+const left: Point = [104, 58];
+const fold: Point = [150, 84];
+const right: Point = [178, 134];
+const hatching = Array.from({ length: 6 }, (_, i) => line([mix(nose, fold, (i + 1) / 7), mix(right, fold, (i + 1) / 7)])).join('');
 ---
 <svg class="mark" viewBox="0 0 240 240" aria-hidden="true">
-  {widths.map((w) => <>
-    <path d={at} stroke-width={w + 1.3} />
-    <path class="hollow" d={at} stroke-width={w} />
-  </>)}
-  <path d={at} stroke-width="1.3" />
+  {under.map((d) => <path class="strand" d={d} />)}
+  <path class="band" d={band} />
+  {over.map((d) => <path class="strand" d={d} />)}
+  <path class="keel" d={line([fold, [152, 118], [162, 105]]) + 'Z'} />
+  <path d={line([nose, left, fold, right]) + 'Z'} />
+  <path d={line([nose, fold]) + hatching} />
 </svg>
 
 <style>
@@ -24,12 +62,15 @@ const widths = [24, 16, 8];
     width: var(--side);
     height: var(--side);
     overflow: visible;
-    fill: none;
+    fill: var(--color-paper);
     stroke: var(--color-ink);
+    stroke-width: 1.3;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .hollow { stroke: var(--color-paper); }
+  .strand { fill: none; stroke-width: 1.6; }
+  .band { stroke: none; }
+  .keel { fill: var(--color-ink); }
   @media (max-width: 51.99rem) {
     .mark { --side: min(52vw, 28svh); }
   }

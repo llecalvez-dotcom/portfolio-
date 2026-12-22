@@ -11,13 +11,15 @@ export const M = { L: 0, H: 0, dpr: 1, dy: 0, clair: false, c2d: null, bords: []
 let graine = [...location.pathname].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 export const alea = () => ((graine = (graine * 1664525 + 1013904223) >>> 0) / 4294967296);
 
-const MARGE = 14; // débord du canvas autour du bord décoré
+const MARGE = 14; // débord du canvas autour d'un bouton
 
 // Bord supérieur d'un bouton ou d'un filet du pied de page, avec un canvas posé dessus.
+// Au pied de page, le décor prend toute la largeur de l'écran, pas seulement celle du filet.
 // Chaque saison en dérive : composer() place le décor, peindre(ctx, t) le dessine.
 export class Bord {
     constructor(cible, hote, pied) {
         this.cible = cible; this.hote = hote; this.pied = pied;
+        this.marge = pied ? 0 : MARGE;
         this.canvas = document.createElement('canvas');
         this.canvas.className = 'saison-bord';
         this.canvas.setAttribute('aria-hidden', 'true');
@@ -28,17 +30,18 @@ export class Bord {
     }
     hauteur() { return 24; } // place nécessaire au-dessus du bord
     mesurer() {
-        const w = this.cible.offsetWidth;
+        const w = this.pied ? M.L : this.cible.offsetWidth;
         if (!w || w === this.largeur) return;
         this.largeur = w;
         this.petit = window.innerWidth < 768;
-        this.r = this.pied ? 0 : Math.min(parseFloat(getComputedStyle(this.cible).borderTopLeftRadius) || 0, w / 4);
-        this.retrait = this.r * 0.4; // le décor commence dans l'arrondi
+        // Le navigateur limite l'arrondi à la moitié du bouton : même règle ici, pour suivre son trait
+        this.r = this.pied ? 0 : Math.min(parseFloat(getComputedStyle(this.cible).borderTopLeftRadius) || 0, w / 2, this.cible.offsetHeight / 2);
+        this.retrait = this.r * 0.3; // le décor commence dans l'arrondi
         this.ciel = this.hauteur() + MARGE;
         this.composer();
-        this.canvas.width = Math.round((w + MARGE * 2) * M.dpr);
+        this.canvas.width = Math.round((w + this.marge * 2) * M.dpr);
         this.canvas.height = Math.round((this.ciel + this.r + 10) * M.dpr);
-        this.canvas.style.width = `${w + MARGE * 2}px`;
+        this.canvas.style.width = `${w + this.marge * 2}px`;
         this.canvas.style.height = `${this.canvas.height / M.dpr}px`;
         this.sale = true;
         this.placer();
@@ -51,8 +54,8 @@ export class Bord {
     // Suit la carte (survol qui la soulève, redimensionnement)
     placer() {
         const c = this.cible.getBoundingClientRect(), o = this.hote.getBoundingClientRect();
-        this.gauche = c.left; this.haut = c.top;
-        const t = `translate(${(c.left - o.left - this.hote.clientLeft - MARGE).toFixed(1)}px, ${(c.top - o.top - this.hote.clientTop - this.ciel).toFixed(1)}px)`;
+        this.gauche = this.pied ? 0 : c.left; this.haut = c.top;
+        const t = `translate(${(this.gauche - o.left - this.hote.clientLeft - this.marge).toFixed(1)}px, ${(c.top - o.top - this.hote.clientTop - this.ciel).toFixed(1)}px)`;
         if (t !== this.t) this.canvas.style.transform = this.t = t;
         this.visible = c.top > -40 && c.top < M.H + 60;
     }
@@ -65,7 +68,7 @@ export class Bord {
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1;
         ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        ctx.translate(MARGE, this.ciel); // origine = coin haut gauche de la carte
+        ctx.translate(this.marge, this.ciel); // origine = coin haut gauche de la carte
         this.peindre(ctx, t);
     }
 }

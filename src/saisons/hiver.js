@@ -34,7 +34,7 @@ class Congere extends Bord {
             let k = 0.62;
             for (const [l, a, p] of ondes) k += a * Math.sin((x / l) * 6.28 + p);
             k *= 1 - 0.6 * Math.exp(-(((x - creux) / 30) ** 2));
-            const d = Math.min(i, this.n - 1 - i) * PAS, R = this.pied ? 0 : 13;
+            const d = Math.min(i, this.n - 1 - i) * PAS, R = this.pied ? 0 : 16;
             if (d < R) k *= Math.sqrt(1 - (1 - d / R) ** 2);
             this.cible0[i] = Math.max(0, borne(k, 0.12, 1) * hMax * (d === 0 && R ? 0 : 1));
         }
@@ -81,7 +81,8 @@ class Congere extends Bord {
     peindre(ctx) {
         const { h, base, n } = this;
         ctx.translate(this.retrait, 0);
-        const dessous = (i) => base[i] + Math.min(1, h[i] / 5) * (2.2 + 1.3 * Math.sin(i * 0.19 + this.largeur)) * (this.pied ? 0.5 : 1);
+        // Sur un bouton, la neige repose sur le trait sans le cacher ; au sol, son dessous est un peu irrégulier
+        const dessous = (i) => base[i] + (this.pied ? Math.min(1, h[i] / 5) * (1.1 + 0.65 * Math.sin(i * 0.19 + this.largeur)) : 0.8);
         ctx.beginPath();
         ctx.moveTo(0, base[0]);
         for (let i = 0; i < n - 1; i++) {
