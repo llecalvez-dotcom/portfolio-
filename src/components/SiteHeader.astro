@@ -19,6 +19,7 @@ const navigation = [
   </button>
   <nav id="navigation" popover="auto" aria-label="Navigation principale">
     {navigation.map(({ href, label }) => <a href={href}>{label}</a>)}
+    <a href={profile.cv} target="_blank" rel="noopener" aria-label="CV (PDF, nouvel onglet)">CV</a>
   </nav>
   <button type="button" class="theme" aria-label="Changer de thème">
     <svg class="on-light" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
@@ -130,7 +131,7 @@ const navigation = [
 
   @media (max-width: 39.99rem) {
     .masthead { --nav-row: 3.75rem; }
-    .masthead:has(:popover-open) { margin-bottom: calc(var(--nav-row) * 3); }
+    .masthead:has(:popover-open) { margin-bottom: calc(var(--nav-row) * 4); }
     .theme { margin: 0 0.5rem 0 auto; }
     .menu { order: 1; display: flex; align-items: center; gap: 0.65rem; }
     .menu span, .menu span::after {

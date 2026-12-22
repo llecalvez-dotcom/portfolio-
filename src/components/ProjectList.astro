@@ -1,6 +1,7 @@
 ---
 import { externalLinkAttrs } from '../links';
-import { type Project, projectPath } from '../projects';
+import { type Project, projectPath, slugOf } from '../projects';
+import { logos } from '../logos';
 
 interface Props { projects: Project[]; }
 const { projects } = Astro.props;
@@ -8,11 +9,14 @@ const { projects } = Astro.props;
 <ul class="divide-y divide-rule border-y border-rule">
   {projects.map((project) => {
     const { data } = project;
+    // Le logo du projet, quand il en a un, sinon son nom.
+    const logo = logos[slugOf(project)];
+    const name = logo ? <img class="logo" src={logo.src} width={logo.width} height={logo.height} alt={data.title} /> : data.title;
     return <li class="index-row">
       <h3>
         {data.link && !data.details
-          ? <a href={data.link.url} class="text-link" {...externalLinkAttrs(data.link.url, Astro.site ?? Astro.url)}>{data.title}</a>
-          : data.title}
+          ? <a href={data.link.url} class="text-link" {...externalLinkAttrs(data.link.url, Astro.site ?? Astro.url)}>{name}</a>
+          : name}
       </h3>
       <span class="text-muted">{data.role || data.label}</span>
       <div class="summary">
@@ -33,6 +37,7 @@ const { projects } = Astro.props;
 </ul>
 
 <style>
+  .logo { display: block; height: 0.8em; width: auto; margin-block: 0.18em; }
   .summary { color: var(--color-muted); }
   strong {
     color: var(--color-ink);

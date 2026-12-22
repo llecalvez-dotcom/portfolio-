@@ -22,11 +22,11 @@ const facts = [
       <h2 class="heading">Contact</h2>
       {full && <p class="lead">Une alternance à proposer, un projet à lancer ? Écrivez-moi.</p>}
       <a class="email" href={`mailto:${profile.email}`}>{profile.email}</a>
-      {links.length > 0 && (
-        <div class="links">
-          {links.map(([label, url]) => <a class="text-link" href={url} {...externalLinkAttrs(url, Astro.site ?? Astro.url)}>{label}</a>)}
-        </div>
-      )}
+      <div class="links">
+        {links.map(([label, url]) => <a class="text-link" href={url} {...externalLinkAttrs(url, Astro.site ?? Astro.url)}>{label}</a>)}
+        <a class="text-link" href={profile.cv} target="_blank" rel="noopener">Voir mon CV</a>
+        <a class="text-link" href={profile.cv} download="CV-Leon-Le-Calvez.pdf">Télécharger mon CV</a>
+      </div>
     </div>
     {full && <ContactMark />}
   </div>

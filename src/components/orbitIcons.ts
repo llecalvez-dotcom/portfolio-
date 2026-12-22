@@ -13,6 +13,11 @@ const dot = (x: number, y: number, r: number) =>
 /** Aussi formée pendant la transition vers le parcours (HeroAgent.tsx). */
 export const person: ParticleIcon = [{ mode: 'fill', path: dot(12, 6.8, 5) + 'M2.5 22a9.5 8.4 0 0 1 19 0Z' }];
 
+/** Le monogramme LL de l'en-tête (public/ll.svg), au centre de l'anneau. */
+export const monogram: ParticleIcon = [
+  { mode: 'fill', path: 'M1 2.15h4.63v15.05h11.58v4.63H1ZM7.95 2.15h4.63v8.1H23v4.63H7.95Z' },
+];
+
 export const orbitIcons: Record<string, readonly ParticleIcon[]> = {
   projets: [
     // Dossier

@@ -373,6 +373,9 @@ export type ParticleIcon = readonly ParticleIconPart[];
 const ICON_SHARE = 0.5;
 /** How wide an icon is, in shape units, when there is no figure. */
 const ALONE_SIZE = 0.42;
+/** The same for what stands in the middle of their circle, and its share of the grains. */
+const CENTER_SIZE = 0.78;
+const CENTER_SHARE = 0.24;
 /** How fast the icons go round once settled, in radians a second. */
 const ICON_SPEED = 0.7;
 /**
@@ -387,9 +390,9 @@ const ICON_MORPH = 0.85;
 const ICON_MORPH_WHIRL = 2;
 
 /** How round an icon's edges are: the radius of its rim, in pixels of a 300 px drawing. */
-const ICON_RIM = 22;
+const ICON_RIM = 16;
 /** How much its outline is softened first, which rounds its corners, in the same pixels. */
-const ICON_SOFT = 4;
+const ICON_SOFT = 3;
 
 /**
  * `count` points on an icon made into a soft, swollen solid, front and back:
@@ -461,16 +464,13 @@ function buildIcon(icon: ParticleIcon, count: number): Shape | null {
     }
   }
   // Height: a quarter circle over the rim, flat beyond it. A shape drawn in
-  // lines is narrower than two rims: its rim is half its width, so each line
-  // swells into a full round tube instead of stopping halfway.
+  // lines is narrower than two rims: its rim takes most of half its width, so
+  // each line swells into a tube, barely flat on top.
   let deepest = 0;
   for (const d of far) if (d < 1e9 && d > deepest) deepest = d;
-  const rim = Math.max(2, Math.min(ICON_RIM, deepest));
-  const height = Float32Array.from(far, (d) => {
-    if (!d) return 0;
-    const t = Math.max(0, d - 0.5) / rim;
-    return t >= 1 ? 1 : Math.sqrt(1 - (1 - t) ** 2);
-  });
+  const rim = Math.max(2, Math.min(ICON_RIM, deepest * 0.8));
+  const rise = (d: number) => (d >= rim ? 1 : Math.sqrt(1 - (1 - Math.max(0, d) / rim) ** 2));
+  const height = Float32Array.from(far, (d) => (d ? rise(d - 0.5) : 0));
 
   // The way out of the surface at each point, and how much surface each
   // pixel holds: more where it turns away.
@@ -505,7 +505,10 @@ function buildIcon(icon: ParticleIcon, count: number): Shape | null {
     }
     const x = ((lo % SIZE) + Math.random()) / SIZE - 0.5;
     const y = 0.5 - (Math.floor(lo / SIZE) + Math.random()) / SIZE;
-    const h = height[lo] * 0.5;
+    // Anywhere on the slope the pixel covers: at the outline it is so steep that
+    // a single height would leave the side of the icon hollow. Mostly near the
+    // top of that slope, so the edge stays a crisp line.
+    const h = rise(far[lo] - Math.random() ** 2) * 0.5;
     const [nx, ny, nz] = nor.subarray(lo * 3, lo * 3 + 3);
     // Front and back alike: it can be seen from any side.
     return Math.random() < 0.5 ? [[x, y, 0.5 - h], [nx, ny, nz]] : [[x, y, 0.5 + h], [nx, ny, -nz]];
@@ -551,7 +554,7 @@ export const iconKeep = (size: number, count: number) => clamp((FACE_DENSITY * s
 
 export const TRAVEL_YAW = 0.3;
 export const TRAVEL_PITCH = 0.22;
-const TRAVEL_DEPTH = 0.216;
+const TRAVEL_DEPTH = 0.26;
 
 /** Radius of a grain of the dock's icon, as a share of the icon's width. */
 export const DOCK_RADIUS = 0.0085;
@@ -579,7 +582,8 @@ export function travelShape(icon: ParticleIcon): Shape {
  * which outlines every edge. `key` is the light from above-left.
  */
 export function iconLight(key: number, facing: number) {
-  return ICON_GAIN * (0.07 + 0.45 * key * key + 1.1 * (1 - Math.abs(facing)) ** 2.4);
+  // Seen dead on, rounding can take `facing` past 1, and a negative power is NaN.
+  return ICON_GAIN * (0.07 + 0.45 * key * key + 1.1 * Math.max(0, 1 - Math.abs(facing)) ** 2.4);
 }
 
 /** Size of an icon's grain in CSS pixels, before light and chance: finer than the figure's. */
@@ -861,7 +865,7 @@ uniform float uDensity; // light per grain; less when the figure is drawn small
 uniform float uIcons;   // 1 while some of the body's grains are out as icons
 uniform float uBust;    // 0 when there is no figure, only its icons
 uniform float uShow;    // 0 while grains that are part of nothing must not be seen
-uniform vec2 uKeep;     // the share of face grains shown: x on the small icons, y on a journey's large one
+uniform vec3 uKeep;     // the share of face grains shown: x on the small icons, y on a journey's large one, z on the one in the middle
 uniform float uOrbit;   // how far round the figure they have gone, in radians
 uniform vec4 uTravel;   // x: gathered into the large icon, y: formed a contact card, z: faded out, w: the icon's yaw
 uniform vec3 uBig;      // the large icon: its centre, and its width
@@ -884,12 +888,13 @@ const float CHIN = ${BUST_LIFT.toFixed(3)};
 const float HUG_CUT = ${HUG_CUT.toFixed(3)};
 // How far the body runs on into what it holds, below its cut line.
 const float HUG_SINK = 0.3;
-// The icons: how wide and how thick. Their speed is ICON_SPEED, in the engine.
+// The icons: how wide, and how thick for that width. Their speed is ICON_SPEED, in the engine.
 const float ICON_SIZE = 0.31;
 const float ALONE_SIZE = ${ALONE_SIZE.toFixed(3)};
+const float CENTER_SIZE = ${CENTER_SIZE.toFixed(3)};
 const float ICON_GAIN = ${ICON_GAIN.toFixed(3)};
 const float FACE_BOOST = ${FACE_BOOST.toFixed(3)};
-const float ICON_DEPTH = 0.067;
+const float ICON_DEPTH = ${TRAVEL_DEPTH.toFixed(3)};
 // Their circle: its radius, and how far it is tipped toward the viewer, in
 // radians. 0 is seen edge-on, 1.57 is a full circle facing the viewer.
 const float ORBIT_RADIUS = 0.88;
@@ -1310,19 +1315,21 @@ void main() {
   // Each object sways as it goes, so its thickness is always seen.
   float iconTurn = fract(aSeed.y * 3.7 + aSeed.z);
   float iconW = step(0.0, aIcon.w) * smoothstep(0.0, 1.0, clamp(uIcons * 1.5 - iconTurn * 0.5, 0.0, 1.0));
+  // A place on the circle of 2 is the middle of it.
+  float middle = step(1.5, aIcon.w);
   float orbit = aIcon.w * 6.283 + uOrbit;
-  vec2 iconSpin = vec2(0.62 * sin(uTime * 1.1 + aIcon.w * 9.0), 0.42);
+  vec2 iconSpin = mix(vec2(0.62 * sin(uTime * 1.1 + aIcon.w * 9.0), 0.42), vec2(0.34 * sin(uTime * 0.8), 0.2) + uHead * 0.9, middle);
   // Each leans to its own side, like things thrown in the air.
-  float lean = 0.34 * sin(aIcon.w * 47.0 + 0.6) + 0.08 * sin(uTime * 0.9 + aIcon.w * 30.0);
+  float lean = (0.34 * sin(aIcon.w * 47.0 + 0.6) + 0.08 * sin(uTime * 0.9 + aIcon.w * 30.0)) * (1.0 - middle);
   mat2 tilt = mat2(cos(lean), sin(lean), -sin(lean), cos(lean));
   // With no figure to go round they are larger, and their circle, seen more
   // from the front, fills its place and leans toward the cursor.
-  float iconSize = mix(ALONE_SIZE, ICON_SIZE, uBust);
+  float iconSize = mix(mix(ALONE_SIZE, CENTER_SIZE, middle), ICON_SIZE, uBust);
   float circleTilt = mix(1.05, ORBIT_TILT, uBust);
-  vec3 iconP = vec3(sin(orbit), -sin(circleTilt) * cos(orbit), cos(circleTilt) * cos(orbit)) * mix(0.88, ORBIT_RADIUS, uBust);
+  vec3 iconP = vec3(sin(orbit), -sin(circleTilt) * cos(orbit), cos(circleTilt) * cos(orbit)) * mix(0.88, ORBIT_RADIUS, uBust) * (1.0 - middle);
   iconP = turn(iconP, uHead * 0.9 * (1.0 - uBust));
   iconP.y += (CHIN + 0.44) * uBust + 0.02 * sin(uTime * 1.7 + aIcon.w * 20.0);
-  iconP += turn(vec3(tilt * aIcon.xy, (0.5 - aIcon.z) * ICON_DEPTH / ICON_SIZE) * iconSize, iconSpin) + drift * mix(0.0008, 0.005, uBust);
+  iconP += turn(vec3(tilt * aIcon.xy, (0.5 - aIcon.z) * ICON_DEPTH) * iconSize, iconSpin) + drift * mix(0.0008, 0.005, uBust);
   vec3 iconN = turn(vec3(tilt * aIconNor.xy, aIconNor.z), iconSpin);
   // In flight they swing round the body and spread, instead of sliding straight.
   float flight = 4.0 * iconW * (1.0 - iconW);
@@ -1522,7 +1529,7 @@ void main() {
     * (0.85 + 0.2 * sin(uTime * 1.3 + aSeed.x * 40.0)) * mix(mix(0.85, 0.6, uBust), 1.0, smoothstep(-0.8, 0.3, iconP.z));
   // Fewer, stronger grains on the flat face; every grain of the edges (see FACE_DENSITY).
   float iconFace = step(0.95, aIconNor.z);
-  float shown = mix(1.0, step(fract(aSeed.x * 7.13 + aSeed.y), uKeep.x) * FACE_BOOST, iconFace);
+  float shown = mix(1.0, step(fract(aSeed.x * 7.13 + aSeed.y), mix(uKeep.x, uKeep.z, middle)) * FACE_BOOST, iconFace);
   light = mix(light, iconLight * (1.0 - iconHidden) * uDensity * shown, iconW);
   // The rings are light themselves: not shaded, not hidden by facing.
   light = mix(light, trail, isRing);
@@ -1845,6 +1852,8 @@ interface Options {
   /** Words the particles spell on arrival, in turn, before they become the figure. */
   /** No figure: all its grains are the circling icons. */
   iconsOnly?: boolean;
+  /** Without a figure, what stands in the middle of their circle. */
+  center?: ParticleIcon;
   greeting?: readonly string[];
   /** Called once, when the last word starts to turn into the figure. */
   onGreetingEnd?: () => void;
@@ -1861,7 +1870,7 @@ function compile(gl: WebGLRenderingContext, type: number, source: string) {
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
 /** Returns null where WebGL is unavailable; the page stands without it. */
-function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig, mouth, iconsOnly = false, greeting, onGreetingEnd }: Options): FigureEngine | null {
+function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig, mouth, iconsOnly = false, center, greeting, onGreetingEnd }: Options): FigureEngine | null {
   const gl = canvas.getContext("webgl", { alpha: true, antialias: false, premultipliedAlpha: true });
   if (!gl) return null;
 
@@ -1880,7 +1889,7 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
   // screens: the figure is drawn smaller there, so the same count would only
   // pile grains on top of each other.
   // Without a figure they are all the icons': enough for the smallest details.
-  const surface = window.innerWidth < 640 ? (iconsOnly ? 49000 : 30000) : iconsOnly ? 112000 : 70000;
+  const surface = window.innerWidth < 640 ? (iconsOnly ? 56000 : 30000) : iconsOnly ? 126000 : 70000;
   const eyes = 2400;
   const rings = 18000;
   // Per arm: the tube, then the hand. The hand needs enough grains to draw a
@@ -2111,6 +2120,9 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
 
   /** Icons already made, kept so that changing set never costs a frame. */
   const made = new Map<ParticleIcon, Shape>();
+  /** The grains of what stands in the middle, the last of those lent; the icons share the others. */
+  const central = iconsOnly && center ? Math.floor(lent * CENTER_SHARE) : 0;
+  const perIcon = (icons: readonly ParticleIcon[]) => Math.floor((lent - central) / icons.length);
   const iconShape = (icon: ParticleIcon, size: number) => {
     const known = made.get(icon);
     if (known?.pos.length === size * 3) return known;
@@ -2132,7 +2144,16 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
     morph = null;
     iconsBuilt = icons;
     iconAt.fill(-1, 0, lent * 4);
-    const each = Math.floor(lent / icons.length);
+    const each = perIcon(icons);
+    const heart = central ? iconShape(center!, central) : null;
+    if (heart) {
+      const first = lent - central;
+      iconNor.set(heart.nor, first * 3);
+      for (let i = 0; i < central; i++) {
+        iconAt.set(heart.pos.subarray(i * 3, i * 3 + 3), (first + i) * 4);
+        iconAt[(first + i) * 4 + 3] = 2;
+      }
+    }
     icons.forEach((icon, n) => {
       const shape = iconShape(icon, each);
       if (!shape) return;
@@ -2166,7 +2187,8 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
       // Each grain in its own time. One that has no place in either set is not drawn out.
       const t = at[a + 3] < 0 || toAt[a + 3] < 0 ? 1 : smooth(0, 1, (age / ICON_MORPH) * 1.4 - seed[b + 1] * 0.4);
       // Midway the object swells and loosens, then closes into its new shape.
-      const loose = 4 * t * (1 - t);
+      // What stands in the middle stays as it is.
+      const loose = toAt[a + 3] > 1.5 ? 0 : 4 * t * (1 - t);
       for (let j = 0; j < 4; j++) iconAt[a + j] = at[a + j] + (toAt[a + j] - at[a + j]) * t;
       for (let j = 0; j < 3; j++) iconNor[b + j] = nor[b + j] + (toNor[b + j] - nor[b + j]) * t;
       iconAt[a] += loose * (iconAt[a] * 0.15 + (seed[b] - 0.5) * 0.22);
@@ -2525,9 +2547,9 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
     gl.uniform1f(uBust, iconsOnly ? 0 : 1);
     gl.uniform1f(uShow, iconsOnly && !trip ? 0 : 1);
     // As dense as the figure: the small icons, and the large one a journey gathers into.
-    const each = lent / Math.max(1, iconsBuilt?.length ?? 1);
+    const each = iconsBuilt ? perIcon(iconsBuilt) : lent;
     const big = Math.min(frame.width * 0.6, frame.height * 0.5);
-    gl.uniform2f(uKeep, iconKeep(frame.unit * (iconsOnly ? ALONE_SIZE : 0.31), each), iconKeep(big, surface));
+    gl.uniform3f(uKeep, iconKeep(frame.unit * (iconsOnly ? ALONE_SIZE : 0.31), each), iconKeep(big, surface), central ? iconKeep(frame.unit * CENTER_SIZE, central) : 1);
     gl.uniform1f(uOrbit, orbit);
     drawTrip();
     gl.uniform1f(uLevel, loud);
@@ -2627,9 +2649,10 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
     writers,
 
     prepareIcons(sets) {
-      const waiting = sets.flatMap((set) => set.map((icon) => [icon, Math.floor(lent / set.length)] as const));
+      const waiting = sets.flatMap((set) => set.map((icon) => [icon, perIcon(set)] as const));
       // The first set at once, before anything moves.
       for (const [icon, size] of waiting.splice(0, sets[0]?.length ?? 0)) iconShape(icon, size);
+      if (central) iconShape(center!, central);
       const idle = window.requestIdleCallback ?? ((run: (deadline: { timeRemaining(): number }) => void) => setTimeout(() => run({ timeRemaining: () => 50 }), 200));
       // One icon at a time, and only when the frame has room for it.
       const next = (deadline: { timeRemaining(): number }) => {
@@ -2804,8 +2827,10 @@ export interface ParticleAgentProps {
    * Keep the array's identity stable between renders.
    */
   icons?: readonly ParticleIcon[];
-  /** Show no figure, only the icons, larger and circling an empty middle. Read on mount. */
+  /** Show no figure, only the icons, larger and in a circle. Read on mount. */
   iconsOnly?: boolean;
+  /** With `iconsOnly`, what they circle. Read on mount. */
+  center?: ParticleIcon;
   /** Sets of icons that `icons` will show, to be made ahead of time. Read on mount. */
   prepare?: readonly (readonly ParticleIcon[])[];
   /** Called when the last word starts to turn into the figure, or cannot be shown. */
@@ -2827,6 +2852,7 @@ export function ParticleAgent({
   ink = "white",
   icons,
   iconsOnly = false,
+  center,
   prepare,
   className,
 }: ParticleAgentProps) {
@@ -2842,11 +2868,11 @@ export function ParticleAgent({
   const held = useRef<HTMLElement | null>(null);
   const reform = useRef<() => void>(() => {});
   const remeasure = useRef<() => void>(() => {});
-  const intro = useRef({ greeting, onGreetingEnd, prepare, iconsOnly });
+  const intro = useRef({ greeting, onGreetingEnd, prepare, iconsOnly, center });
   const reduced = useReducedMotion();
 
   useEffect(() => {
-    intro.current = { greeting, onGreetingEnd, prepare, iconsOnly };
+    intro.current = { greeting, onGreetingEnd, prepare, iconsOnly, center };
     if (!greeting) engine.current?.endGreeting();
   }, [greeting, onGreetingEnd]);
 
@@ -2862,6 +2888,7 @@ export function ParticleAgent({
       pointer,
       level: loudness,
       iconsOnly: intro.current.iconsOnly,
+      center: intro.current.center,
       greeting: intro.current.greeting,
       onGreetingEnd: done,
     });

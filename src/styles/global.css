@@ -91,6 +91,13 @@
     text-wrap: balance;
   }
   .index-row > span { font-size: 1rem; margin-top: 0.125rem; }
+  /* Le logo de l'entreprise ou de l'école, juste après son nom : à la couleur du texte, ou à ses propres couleurs. */
+  .index-row h3 .mark {
+    display: inline-block;
+    margin-left: 0.4em;
+    vertical-align: -0.08em;
+  }
+  .index-row h3 .mark svg { display: block; height: 0.82em; width: auto; }
   @media (max-width: 57.99rem) {
     .index-row { grid-template-columns: 1fr; row-gap: 0.45rem; }
     .index-row > span { margin: 0; font-size: 0.9375rem; }
@@ -143,6 +150,14 @@
       transition: none !important;
     }
     &::view-transition-old(root), &::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+    /* Sauf les animations en billes, figées sur la photo de l'ancienne page : elles restent vivantes
+       au-dessus du balayage. Blanchies, elles s'inversent selon la couleur qu'elles survolent. */
+    & .figure canvas { view-transition-name: grains !important; }
+    & .section-dock > button canvas { view-transition-name: dock-grains !important; }
+    &::view-transition-group(grains), &::view-transition-group(dock-grains) { animation: none; mix-blend-mode: difference; }
+    &::view-transition-old(grains), &::view-transition-old(dock-grains) { display: none; }
+    &::view-transition-new(grains), &::view-transition-new(dock-grains) { animation: none; mix-blend-mode: normal; filter: brightness(0) invert(1); }
   }
 }
 

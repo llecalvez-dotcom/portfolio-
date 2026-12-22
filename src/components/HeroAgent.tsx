@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ParticleAgent, type ParticleAgentHandle, type ParticleIcon } from '@/components/ui/particle-agent';
 import SectionDock, { type SectionDockHandle, isDestination } from './SectionDock';
-import { orbitIcons } from './orbitIcons';
+import { monogram, orbitIcons } from './orbitIcons';
 
 const GREETING = ['Bonjour'];
 /** Les séries d'icônes des boutons, préparées à l'avance pour que le survol soit immédiat. */
@@ -23,7 +23,7 @@ function watchTheme(onChange: () => void) {
 }
 
 /**
- * Les logos de la hero : ils tournent en anneau et se penchent vers
+ * Les logos de la hero : ils tournent en anneau autour du monogramme et se penchent vers
  * le curseur sur tout le bloc `[data-hero]`, y compris au-dessus du texte. Quand
  * un lien portant `data-agent-icons` est survolé ou reçoit le focus, ils se
  * transforment en ceux de cette série et le restent ; `data-icons`, sur la hero, dit laquelle.
@@ -229,6 +229,7 @@ export default function HeroAgent() {
         ref={figure}
         ink={ink}
         iconsOnly
+        center={monogram}
         icons={greeting ? undefined : icons}
         prepare={ORBIT_SETS}
         greeting={greeting}
