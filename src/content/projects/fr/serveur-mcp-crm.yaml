@@ -2,7 +2,7 @@ order: 5
 title: Serveur MCP pour CRM
 category: school
 label: Projet de cours
-summary: Un même serveur pour relier plusieurs assistants IA à un CRM.
+summary: Un seul serveur MCP pour relier plusieurs assistants IA au même CRM. Chacun lit et met à jour les mêmes données, sans intégration sur mesure.
 poster:
   background: '#D9D2FF'
   ink: '#241A5E'

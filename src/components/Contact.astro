@@ -10,9 +10,9 @@ interface Props {
 }
 const { full = false } = Astro.props;
 const facts = [
-  { name: 'Alternance', description: 'Applied AI Engineering, pour la prochaine année scolaire.' },
-  { name: 'Freelance', description: 'Agents IA, automatisations et sites web, avec Loon.' },
-  { name: 'Formation', description: 'Eugenia School, Data, AI applied to Business.' },
+  { name: 'Alternance', description: 'En Applied AI Engineering, pour la prochaine année scolaire : je cherche une équipe où mettre l’IA au service de vrais usages.' },
+  { name: 'Freelance', description: 'Agents IA, automatisations et sites web avec Loon, mon agence, pour des entreprises et des associations.' },
+  { name: 'Formation', description: 'Eugenia School, Data, AI applied to Business : la data et l’IA appliquées aux décisions de l’entreprise.' },
 ];
 ---
 
@@ -20,7 +20,7 @@ const facts = [
   <div class="main">
     <div>
       <h2 class="heading">Contact</h2>
-      {full && <p class="lead">Une alternance à proposer, un projet à lancer ? Écrivez-moi.</p>}
+      {full && <p class="lead">Une alternance à proposer, un projet à lancer ou simplement une idée à creuser ? Écrivez-moi.</p>}
       <a class="email" href={`mailto:${profile.email}`}>{profile.email}</a>
       <div class="links">
         {links.map(([label, url]) => <a class="text-link" href={url} {...externalLinkAttrs(url, Astro.site ?? Astro.url)}>{label}</a>)}

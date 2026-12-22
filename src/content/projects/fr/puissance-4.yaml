@@ -2,4 +2,4 @@ order: 11
 title: Puissance 4
 category: personal
 label: Projet perso · 2026
-summary: Version web du jeu avec un moteur Python.
+summary: Version web du jeu, avec un moteur écrit en Python pour la logique de partie.

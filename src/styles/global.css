@@ -92,12 +92,14 @@
   }
   .index-row > span { font-size: 1rem; margin-top: 0.125rem; }
   /* Le logo de l'entreprise ou de l'école, juste après son nom : à la couleur du texte, ou à ses propres couleurs. */
-  .index-row h3 .mark {
-    display: inline-block;
-    margin-left: 0.4em;
-    vertical-align: -0.08em;
-  }
-  .index-row h3 .mark svg { display: block; height: 0.82em; width: auto; }
+  /* Collé au dernier mot, même quand le nom passe sur deux lignes, et centré sur les majuscules. */
+  .index-row h3 .mark { display: inline-block; margin-left: 0.4em; vertical-align: -0.02em; }
+  .index-row h3 .mark:has(.kpmg) { vertical-align: -0.17em; }
+  :root[data-theme='dark'] .logo.mono { filter: invert(1); }
+  /* Même hauteur pour tous, celle des majuscules. */
+  .index-row h3 .mark svg { display: block; height: 0.74em; width: auto; }
+  /* KPMG : ses carrés au-dessus du mot le font paraître petit. */
+  .index-row h3 .mark:has(.kpmg) svg { height: 1.05em; }
   @media (max-width: 57.99rem) {
     .index-row { grid-template-columns: 1fr; row-gap: 0.45rem; }
     .index-row > span { margin: 0; font-size: 0.9375rem; }

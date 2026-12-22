@@ -2,7 +2,7 @@ order: 8
 title: Accidentologie en France
 category: school
 label: Projet de cours
-summary: Avec mon équipe, j’ai croisé les données publiques BAAC et celles de l’INSEE pour étudier la gravité des accidents de la route.
+summary: Avec mon équipe, j’ai croisé les données publiques BAAC et celles de l’INSEE pour comprendre pourquoi les accidents de la route sont plus graves dans certains territoires.
 details: Selon notre étude, le taux d’accidents en outre-mer est 1,4 fois celui de la métropole et le taux de tués, 5,7 fois. Les zones urbaines concentrent environ 60 % des usagers impliqués. La part de tués est plus forte en zone rurale (3,7 % contre 2,1 % en ville).
 link:
   url: https://www.data.gouv.fr/datasets/bases-de-donnees-annuelles-des-accidents-corporels-de-la-circulation-routiere-annees-de-2005-a-2025

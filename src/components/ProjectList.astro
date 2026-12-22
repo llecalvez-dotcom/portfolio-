@@ -1,7 +1,7 @@
 ---
 import { externalLinkAttrs } from '../links';
 import { type Project, projectPath, slugOf } from '../projects';
-import { logos } from '../logos';
+import { logos, marks } from '../logos';
 
 interface Props { projects: Project[]; }
 const { projects } = Astro.props;
@@ -11,12 +11,19 @@ const { projects } = Astro.props;
     const { data } = project;
     // Le logo du projet, quand il en a un, sinon son nom.
     const logo = logos[slugOf(project)];
-    const name = logo ? <img class="logo" src={logo.src} width={logo.width} height={logo.height} alt={data.title} /> : data.title;
+    const mark = marks[slugOf(project)];
+    // Le nom de l'organisation, quand il termine le titre, est remplacé par son logo.
+    const word = slugOf(project).toUpperCase();
+    const replaced = Boolean(mark) && data.title.endsWith(` ${word}`);
+    const name = logo ? <img class:list={['logo', { mono: logo.mono }]} src={logo.src} style={`--logo-scale:${logo.scale ?? 1}`} width={logo.width} height={logo.height} alt={data.title} /> : replaced ? data.title.slice(0, -word.length - 1) : data.title;
     return <li class="index-row">
       <h3>
         {data.link && !data.details
           ? <a href={data.link.url} class="text-link" {...externalLinkAttrs(data.link.url, Astro.site ?? Astro.url)}>{name}</a>
           : name}
+        {mark && (replaced
+          ? <span class="mark" role="img" aria-label={word} set:html={mark} />
+          : <span class="mark" aria-hidden="true" set:html={mark} />)}
       </h3>
       <span class="text-muted">{data.role || data.label}</span>
       <div class="summary">
@@ -37,7 +44,7 @@ const { projects } = Astro.props;
 </ul>
 
 <style>
-  .logo { display: block; height: 0.8em; width: auto; margin-block: 0.18em; }
+  .logo { display: block; height: calc(0.8em * var(--logo-scale, 1)); width: auto; margin-block: 0.18em; }
   .summary { color: var(--color-muted); }
   strong {
     color: var(--color-ink);
