@@ -29,8 +29,8 @@ function watchTheme(onChange: () => void) {
  * un lien portant `data-agent-icons` est survolé ou reçoit le focus, ils se
  * transforment en ceux de cette série et le restent ; `data-icons`, sur la hero, dit laquelle.
  *
- * À l'arrivée sur le site, les billes écrivent d'abord « Bonjour », puis deviennent
- * les logos. C'est le script en tête de la hero (index.astro) qui le décide en posant
+ * À l'arrivée sur le site, les billes écrivent d'abord « Bonjour » au milieu de l'écran, puis
+ * partent vers la droite former les logos. C'est le script en tête de la hero (index.astro) qui le décide en posant
  * `data-intro` ; tant que l'attribut est là, les textes latéraux attendent.
  */
 export default function HeroAgent() {
@@ -239,6 +239,7 @@ export default function HeroAgent() {
         icons={greeting ? undefined : icons}
         prepare={ORBIT_SETS}
         greeting={greeting}
+        greetingCentered
         onGreetingEnd={endGreeting}
         className="absolute inset-0"
       />

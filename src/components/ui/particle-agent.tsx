@@ -302,6 +302,8 @@ const GREETING_NEXT = 1.8;
 /** How much of the canvas width the widest word spans, and its tallest size in head heights. */
 const GREETING_SPAN = 0.8;
 const GREETING_MAX = 1.15;
+/** Seconds the last grain takes to reach the figure, when the greeting stood elsewhere. */
+const GREETING_LEAVE = 1.5;
 
 /**
  * One point of the word for each particle of `bust`, or null if the word
@@ -881,6 +883,7 @@ uniform float uPanelOn;
 uniform vec3 uFarInk;   // the poster's ink
 uniform float uWord;    // 1 while the surface's grains spell the greeting
 uniform float uWordAge; // seconds since that word began to form
+uniform vec3 uWordAt;   // xy: where the greeting stands, from the figure's centre; z: how far its grains have come back, 0..1
 uniform float uForm;    // 1 while the figure is, or is becoming, a block of the page
 uniform vec2 uLean;     // how far the light on the block has moved from its usual place
 uniform mediump float uInk; // 1 when drawn in white, 0 in black
@@ -1382,6 +1385,12 @@ void main() {
   float persp = CAMERA / (CAMERA - p.z);
   vec2 screen = p.xy * persp;
 
+  // THE GREETING may stand away from the figure. Each grain crosses over in its
+  // own time, the same as it joins its icon in, on a slight curve.
+  float hop = smoothstep(0.0, 1.0, clamp(uWordAt.z * 1.5 - iconTurn * 0.5, 0.0, 1.0));
+  float crossing = 4.0 * hop * (1.0 - hop) * min(length(uWordAt.xy), 1.0);
+  screen += (uWordAt.xy * (1.0 - hop) + crossing * (aSeed.xz - 0.5) * vec2(0.5, 0.7)) * (1.0 - leave);
+
   // THE HUG. The figure pours part of itself round a rectangle on the page
   // (the chat box, then the document) and holds it inside its own body.
   // Everything below the shoulder line goes, and so does about a quarter of
@@ -1725,6 +1734,8 @@ interface FigureEngine {
   prepareIcons(sets: readonly (readonly ParticleIcon[])[]): void;
   /** Let go of the greeting now, if it is still showing. */
   endGreeting(): void;
+  /** Where the greeting stands, in CSS pixels from the figure's centre (y down). */
+  setGreetingAt(x: number, y: number): void;
   /** Draw now. Only needed with reduced motion, where there is no loop. */
   refresh(): void;
   /**
@@ -2026,6 +2037,7 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
   const uDensity = uniform("uDensity");
   const uWord = uniform("uWord");
   const uWordAge = uniform("uWordAge");
+  const uWordAt = uniform("uWordAt");
   const uForm = uniform("uForm");
   const uLean = uniform("uLean");
   const uInk = uniform("uInk");
@@ -2077,6 +2089,9 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
   let wordIndex = 0;
   let wordAge = 0;
   let wordWeight = 0;
+  /** Where the words stand, in pixels from the figure, and how far their grains have come back from there. */
+  let wordAt = { x: 0, y: 0 };
+  let wordBack = phase === "figure" ? 1 : 0;
   let destroyed = false;
 
   /** A puff of depth, so a flat word opens up on its way to the next shape. */
@@ -2346,6 +2361,7 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
       pos[i * 3 + 2] *= 1 - t;
     }
     vel.fill(0);
+    wordBack = 1;
     lookX = lookY = 0;
     // Every grain is an icon's: for now they belong to the place they stand in.
     if (iconsOnly) iconWeight = 0;
@@ -2436,6 +2452,7 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
         puff();
       } else endGreeting();
     }
+    if (phase === "figure") wordBack = Math.min(1, wordBack + dt / GREETING_LEAVE);
     wordWeight += ((phase === "word" ? 1 : 0) - wordWeight) * Math.min(1, dt * 3);
 
     // Springs.
@@ -2554,6 +2571,7 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
     gl.uniform1f(uRoll, (headRoll + (r?.roll ?? 0)) * (1 - wordWeight));
     gl.uniform1f(uWord, wordWeight);
     gl.uniform1f(uWordAge, wordAge);
+    gl.uniform3f(uWordAt, wordAt.x / frame.unit, -wordAt.y / frame.unit, wordBack);
     gl.uniform1f(uIcons, iconWeight);
     gl.uniform1f(uBust, iconsOnly ? 0 : 1);
     gl.uniform1f(uShow, iconsOnly && !trip ? 0 : 1);
@@ -2608,6 +2626,7 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
         // Start the return journey from a settled figure in that case too.
         pos.set(target.pos);
         vel.fill(0);
+        wordBack = 1;
       }
       if (!dock) return gl.uniform4f(uDock, 0, 0, 0, 0);
       aimDock(progress, dock);
@@ -2637,6 +2656,10 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
     },
 
     endGreeting,
+
+    setGreetingAt(x, y) {
+      wordAt = { x, y };
+    },
 
     travel,
 
@@ -2835,6 +2858,8 @@ export interface ParticleAgentProps {
    * figure. Read on mount; clearing it while it shows skips to the figure.
    */
   greeting?: readonly string[];
+  /** Spell the greeting in the middle of the window when the figure stands to one side; its grains then cross over to the figure. */
+  greetingCentered?: boolean;
   /** White grains for a dark page, black for a light one. Default "white". */
   ink?: ParticleInk;
   /**
@@ -2863,6 +2888,7 @@ export function ParticleAgent({
   level,
   followCursor = true,
   greeting,
+  greetingCentered = false,
   onGreetingEnd,
   ink = "white",
   icons,
@@ -2886,13 +2912,13 @@ export function ParticleAgent({
   /** Pixels in one unit: the figure fills its slot's height; the icons' circle fits both ways. */
   const unitOf = (slot: DOMRect) =>
     intro.current.iconsOnly ? Math.min(slot.width / RING_WIDTH, slot.height / RING_HEIGHT) : slot.height / UNITS_PER_SLOT;
-  const intro = useRef({ greeting, onGreetingEnd, prepare, iconsOnly, center });
+  const intro = useRef({ greeting, greetingCentered, onGreetingEnd, prepare, iconsOnly, center });
   const reduced = useReducedMotion();
 
   useEffect(() => {
-    intro.current = { greeting, onGreetingEnd, prepare, iconsOnly, center };
+    intro.current = { greeting, greetingCentered, onGreetingEnd, prepare, iconsOnly, center };
     if (!greeting) engine.current?.endGreeting();
-  }, [greeting, onGreetingEnd]);
+  }, [greeting, greetingCentered, onGreetingEnd]);
 
   useEffect(() => {
     const el = canvas.current;
@@ -2935,6 +2961,12 @@ export function ParticleAgent({
         s.top - c.top + s.height / 2,
         unitOf(s),
       );
+      // The greeting stands in the middle of the window. A figure that is already
+      // centred has the page's text above and below it: there it keeps its place.
+      const aside = c.left + c.width / 2 - (s.left + s.width / 2);
+      if (intro.current.greetingCentered && Math.abs(aside) > 1) {
+        figure.setGreetingAt(aside, window.innerHeight / 2 - (s.top + window.scrollY + s.height / 2));
+      } else figure.setGreetingAt(0, 0);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(box);
