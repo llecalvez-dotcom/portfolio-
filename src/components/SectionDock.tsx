@@ -4,6 +4,7 @@ import type { ParticleAgentHandle, ParticleDock, ParticleIcon, Shape } from './u
 import { travelShape } from './ui/particle-agent';
 import { createGrainIcon, type GrainIcon } from './grainIcon';
 import { orbitIcons, person } from './orbitIcons';
+import { sections as pageSections, type SectionId as Section } from '../sections';
 import './section-dock.css';
 
 const home: ParticleIcon = [
@@ -14,14 +15,14 @@ const tile = (x: number, y: number) => `M${x + 2} ${y}h5a2 2 0 0 1 2 2v5a2 2 0 0
 const tiles: ParticleIcon = [
   { mode: 'fill', path: tile(1.9, 1.9) + tile(13.1, 1.9) + tile(1.9, 13.1) + tile(13.1, 13.1) },
 ];
-const sections = [
-  { id: 'haut', label: 'Accueil', icon: home },
-  { id: 'parcours', label: 'Parcours', icon: person },
-  { id: 'projets', label: 'Projets phares', icon: orbitIcons.projets[0] },
-  { id: 'autres', label: 'Autres projets', icon: tiles },
-  { id: 'contact', label: 'Contact', icon: orbitIcons.contact[0] },
-] as const;
-type Section = typeof sections[number]['id'];
+const icons: Record<Section, ParticleIcon> = {
+  haut: home,
+  parcours: person,
+  projets: orbitIcons.projets[0],
+  autres: tiles,
+  contact: orbitIcons.contact[0],
+};
+const sections = pageSections.map(section => ({ ...section, icon: icons[section.id] }));
 
 export function isDestination(id?: string): id is 'projets' | 'parcours' | 'contact' {
   return id === 'projets' || id === 'parcours' || id === 'contact';
@@ -202,8 +203,8 @@ export default function SectionDock({ ref, box, figure, endGreeting }: Props) {
         <TravelIcon shape={shapes[active]} running={animate} handle={icon} />
       </button>
       <nav ref={menu} id="section-links" aria-label="Sections de la page" popover="auto">
-        {sections.map(({ id, label }) => (
-          <a key={id} href={`#${id}`} aria-current={active === id ? 'location' : undefined}
+        {sections.map(({ id, path, label }) => (
+          <a key={id} href={path} aria-current={active === id ? 'location' : undefined}
             onClick={() => menu.current?.hidePopover()}>
             <TravelIcon shape={shapes[id]} running={animate && menuOpen} />
             {label}

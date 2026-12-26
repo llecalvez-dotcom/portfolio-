@@ -49,15 +49,15 @@ const rows = [
   .box[data-state='forming'] { transition-duration: 400ms; transition-delay: 300ms; }
   .box[data-plain] { box-shadow: 0 0 0 2px var(--color-ink); }
   .box[data-state='shown'] .card { opacity: 1; transition-duration: 350ms; }
-  .card { padding: clamp(2rem, 10cqw, 3rem); }
+  .card { padding: clamp(var(--fib-34), 10cqw, var(--fib-55)); }
   h2 {
-    font-size: clamp(1.8rem, 8.5cqw, 2.5rem);
+    font-size: clamp(1.5rem, 7cqw, var(--fib-34));
     font-weight: 680;
     letter-spacing: -0.045em;
     line-height: 1.05;
   }
-  p { margin-top: 0.9rem; color: var(--color-muted); }
-  dl { margin-top: 1.5rem; border-top: 1px solid var(--color-rule); }
+  p { margin-top: var(--fib-13); color: var(--color-muted); }
+  dl { margin-top: var(--fib-21); border-top: 1px solid var(--color-rule); }
   dl div {
     display: grid;
     grid-template-columns: 5.5rem minmax(0, 1fr);
@@ -69,17 +69,13 @@ const rows = [
   dd { font-weight: 580; overflow-wrap: anywhere; }
   button {
     min-height: 2.75rem;
-    margin-top: 1.5rem;
-    padding-inline: 1.25rem;
+    margin-top: var(--fib-21);
+    padding-inline: var(--fib-21);
     border: 1px solid var(--color-ink);
     border-radius: 2rem;
     font-weight: 580;
   }
   button:hover { background: var(--color-ink); color: var(--color-paper); }
-  /* Dans la colonne des logos, entre les deux textes. */
-  @media (min-width: 68rem) {
-    .box { width: min(30rem, var(--height) * 0.72); }
-  }
   @container (max-width: 27rem) {
     dl div { display: block; padding-block: 0.55rem; }
     dt { font-size: 0.875rem; line-height: 1.3; }

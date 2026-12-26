@@ -1,4 +1,5 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
+import { sectionPath } from './sections';
 
 export type Project = CollectionEntry<'projects'>;
 export type Poster = NonNullable<Project['data']['poster']>;
@@ -18,7 +19,5 @@ export function hasPage(project: Project) {
 
 export function projectPath(project: Project) {
   const slug = slugOf(project);
-  const home = project.id.startsWith('en/') ? '/en/' : '/';
-  const directory = home === '/' ? 'projets' : 'projects';
-  return hasPage(project) ? `${home}${directory}/${slug}/` : `${home}#${slug}`;
+  return hasPage(project) ? `/projets/${slug}/` : sectionPath('projets');
 }

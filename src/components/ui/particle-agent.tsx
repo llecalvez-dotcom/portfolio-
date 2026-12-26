@@ -374,8 +374,15 @@ const ICON_SHARE = 0.5;
 /** How wide an icon is, in shape units, when there is no figure. */
 const ALONE_SIZE = 0.42;
 /** The same for what stands in the middle of their circle, and its share of the grains. */
-const CENTER_SIZE = 0.78;
+const CENTER_SIZE = 0.68;
 const CENTER_SHARE = 0.24;
+/** The least a grain measures, in CSS pixels, when there are only icons: any finer, they fade out on a phone. */
+const ICON_GRAIN = 1.5;
+/** The room their circle needs, in shape units: seen from above it is an ellipse, 1.618 times as wide as it is high. */
+const RING_WIDTH = 2.3;
+const RING_HEIGHT = 1.85;
+/** How far that circle is tipped toward the viewer: its sine is 1 / 1.618. */
+const RING_TILT = Math.asin(2 / (1 + Math.sqrt(5)));
 /** How fast the icons go round once settled, in radians a second. */
 const ICON_SPEED = 0.7;
 /**
@@ -1325,9 +1332,11 @@ void main() {
   // With no figure to go round they are larger, and their circle, seen more
   // from the front, fills its place and leans toward the cursor.
   float iconSize = mix(mix(ALONE_SIZE, CENTER_SIZE, middle), ICON_SIZE, uBust);
-  float circleTilt = mix(1.05, ORBIT_TILT, uBust);
+  float circleTilt = mix(${RING_TILT.toFixed(4)}, ORBIT_TILT, uBust);
   vec3 iconP = vec3(sin(orbit), -sin(circleTilt) * cos(orbit), cos(circleTilt) * cos(orbit)) * mix(0.88, ORBIT_RADIUS, uBust) * (1.0 - middle);
   iconP = turn(iconP, uHead * 0.9 * (1.0 - uBust));
+  // Seen in perspective the circle hangs a little low: its middle goes with it.
+  iconP.y -= 0.07 * middle * (1.0 - uBust);
   iconP.y += (CHIN + 0.44) * uBust + 0.02 * sin(uTime * 1.7 + aIcon.w * 20.0);
   iconP += turn(vec3(tilt * aIcon.xy, (0.5 - aIcon.z) * ICON_DEPTH) * iconSize, iconSpin) + drift * mix(0.0008, 0.005, uBust);
   vec3 iconN = turn(vec3(tilt * aIconNor.xy, aIconNor.z), iconSpin);
@@ -2091,7 +2100,8 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
     void Promise.race([font, patience]).then(() => {
       if (destroyed || phase !== "dust") return;
       const widest = greeting.reduce((a, b) => (b.length > a.length ? b : a));
-      const span = (frame.width * GREETING_SPAN) / frame.unit;
+      // The figure may stand to one side of the canvas.
+      const span = (2 * Math.min(frame.cx, frame.width - frame.cx) * GREETING_SPAN) / frame.unit;
       words = greeting.flatMap((word) => {
         const points = span ? buildWord(word, widest, family, bust.pos, span) : null;
         if (!points) return [];
@@ -2490,12 +2500,13 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
     const { width, height, cx, cy, unit } = frame;
     gl.uniform2f(uCenter, (cx / width) * 2 - 1, 1 - (cy / height) * 2);
     gl.uniform2f(uScale, (unit * 2) / width, (unit * 2) / height);
-    gl.uniform1f(uSize, Math.max(1, unit * 0.0052) * dpr);
+    gl.uniform1f(uSize, Math.max(iconsOnly ? ICON_GRAIN : 1, unit * 0.0052) * dpr);
     gl.uniform1f(uPx, 1 / unit);
     gl.uniform1f(uDpr, dpr);
     // Drawn small, the same grains land on far fewer pixels and pile up into
     // a white blot. Below about 150px a head, each gives proportionally less.
-    gl.uniform1f(uDensity, clamp((unit / 150) ** 0.9, 0.16, 1));
+    // Icons alone are thinned by `uKeep` already: dimmed too, they vanish on a phone.
+    gl.uniform1f(uDensity, iconsOnly ? 1 : clamp((unit / 150) ** 0.9, 0.16, 1));
 
     // Pixels to shape units: from the figure's centre, y up.
     const ux = (px: number) => (px - cx) / unit;
@@ -2549,7 +2560,10 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, pointer, level, rig,
     // As dense as the figure: the small icons, and the large one a journey gathers into.
     const each = iconsBuilt ? perIcon(iconsBuilt) : lent;
     const big = Math.min(frame.width * 0.6, frame.height * 0.5);
-    gl.uniform3f(uKeep, iconKeep(frame.unit * (iconsOnly ? ALONE_SIZE : 0.31), each), iconKeep(big, surface), central ? iconKeep(frame.unit * CENTER_SIZE, central) : 1);
+    // Drawn small, a grain covers less than a pixel: more of them keep the faces as dark.
+    const grain = Math.min(1, Math.max(ICON_GRAIN, frame.unit * 0.0052) * 0.6);
+    const more = iconsOnly ? 1 / grain : 1;
+    gl.uniform3f(uKeep, iconKeep(frame.unit * (iconsOnly ? ALONE_SIZE : 0.31) * more, each), iconKeep(big, surface), central ? iconKeep(frame.unit * CENTER_SIZE * more, central) : 1);
     gl.uniform1f(uOrbit, orbit);
     drawTrip();
     gl.uniform1f(uLevel, loud);
@@ -2761,6 +2775,7 @@ export const PARTICLE_AGENT_STATES: {
 /** How many shape units of height the figure's box holds; the bust is ~2.1. */
 const UNITS_PER_SLOT = 2.25;
 
+
 export interface ParticleTravel {
   /** What the grains gather into on the way. */
   icon: ParticleIcon;
@@ -2868,6 +2883,9 @@ export function ParticleAgent({
   const held = useRef<HTMLElement | null>(null);
   const reform = useRef<() => void>(() => {});
   const remeasure = useRef<() => void>(() => {});
+  /** Pixels in one unit: the figure fills its slot's height; the icons' circle fits both ways. */
+  const unitOf = (slot: DOMRect) =>
+    intro.current.iconsOnly ? Math.min(slot.width / RING_WIDTH, slot.height / RING_HEIGHT) : slot.height / UNITS_PER_SLOT;
   const intro = useRef({ greeting, onGreetingEnd, prepare, iconsOnly, center });
   const reduced = useReducedMotion();
 
@@ -2915,7 +2933,7 @@ export function ParticleAgent({
         c.height,
         s.left - c.left + s.width / 2,
         s.top - c.top + s.height / 2,
-        s.height / UNITS_PER_SLOT,
+        unitOf(s),
       );
     };
     const observer = new ResizeObserver(measure);
@@ -2940,7 +2958,7 @@ export function ParticleAgent({
       const { clientWidth, clientHeight } = document.documentElement;
       travelling.current = true;
       el.style.position = "fixed";
-      figure.setFrame(clientWidth, clientHeight, home.left + home.width / 2, home.top + home.height / 2, home.height / UNITS_PER_SLOT);
+      figure.setFrame(clientWidth, clientHeight, home.left + home.width / 2, home.top + home.height / 2, unitOf(home));
     };
     /** The canvas goes back to its own box. */
     const untie = () => {
@@ -2974,7 +2992,7 @@ export function ParticleAgent({
       root.current.style.overflow = "visible";
       el.style.left = `${-box.left}px`;
       el.style.top = `${top - box.top}px`;
-      figure.setFrame(clientWidth, bottom - top, home.left + home.width / 2, home.top + home.height / 2 - top, home.height / UNITS_PER_SLOT);
+      figure.setFrame(clientWidth, bottom - top, home.left + home.width / 2, home.top + home.height / 2 - top, unitOf(home));
       for (let i = 1; i < points.length; i += 2) points[i] -= top;
       const block: Block = {
         left: r.left,
@@ -3029,7 +3047,7 @@ export function ParticleAgent({
       const { clientWidth, clientHeight } = document.documentElement;
       docking.current = true;
       el.style.position = "fixed";
-      figure.setFrame(clientWidth, clientHeight, home.left + home.width / 2, home.top + home.height / 2 + target.offsetY, home.height / UNITS_PER_SLOT);
+      figure.setFrame(clientWidth, clientHeight, home.left + home.width / 2, home.top + home.height / 2 + target.offsetY, unitOf(home));
       figure.setDock(progress, target);
     };
 
@@ -3137,8 +3155,8 @@ export function ParticleAgent({
           aria-hidden
           className="pointer-events-none absolute inset-0 h-full w-full"
         />
-        <div className="absolute inset-0 grid place-items-center">
-          <div ref={slot} className="h-[80%] w-full" />
+        <div className="agent-place absolute inset-0 grid place-items-center">
+          <div ref={slot} className={iconsOnly ? "h-full w-full" : "h-[80%] w-full"} />
         </div>
       </div>
     </div>

@@ -4,7 +4,7 @@ import { type Project, projectPath, slugOf, hasPage } from '../projects';
 import BrandText from './BrandText.astro';
 import AgentArchways from './art/AgentArchways.astro';
 import Loon from './art/Loon.astro';
-import loonLogo from './art/loon-logo.webp';
+import loonLogo from './art/loon-logo.avif';
 import payfitLogo from './art/payfit-wordmark.svg?url';
 import Pipeline from './art/Pipeline.astro';
 import Posa from './art/Posa.astro';
@@ -70,7 +70,7 @@ const linkAttrs = externalLinkAttrs(href, Astro.site ?? Astro.url);
     overflow: hidden;
     background: var(--paper);
     color: var(--print);
-    --pad: clamp(1.5rem, 3vw, 3.6rem);
+    --pad: clamp(var(--fib-21), 2.6vw, var(--fib-34));
   }
   .surface { display: flex; flex-direction: column; }
   .surface:focus-visible { outline: 3px solid currentColor; outline-offset: -8px; }
@@ -83,7 +83,7 @@ const linkAttrs = externalLinkAttrs(href, Astro.site ?? Astro.url);
     padding: var(--pad) var(--pad) 0;
   }
   .meta {
-    font-size: clamp(0.8125rem, 1.15vw, 1.0625rem);
+    font-size: clamp(0.8125rem, 1vw, 0.9375rem);
     font-weight: 540;
     line-height: 1.25;
     letter-spacing: -0.012em;
@@ -91,15 +91,15 @@ const linkAttrs = externalLinkAttrs(href, Astro.site ?? Astro.url);
   }
   .poster-name {
     font-weight: 665;
-    font-size: clamp(2.875rem, 10.1cqw, 5.85rem);
+    font-size: clamp(var(--fib-34), 8cqw, 4.25rem);
     letter-spacing: -0.045em;
     line-height: 0.96;
-    margin-top: clamp(1.5rem, 2.3vw, 2.5rem);
+    margin-top: clamp(var(--fib-21), 2.3vw, var(--fib-34));
     text-wrap: balance;
   }
   p {
-    margin-top: clamp(0.85rem, 1.1vw, 1.3rem);
-    font-size: clamp(1.0625rem, 1.35vw, 1.32rem);
+    margin-top: clamp(var(--fib-13), 1.1vw, var(--fib-21));
+    font-size: clamp(0.9375rem, 1.2vw, 1.125rem);
     line-height: 1.35;
     letter-spacing: -0.018em;
     max-width: 39ch;
@@ -108,7 +108,7 @@ const linkAttrs = externalLinkAttrs(href, Astro.site ?? Astro.url);
   .poster-link {
     display: inline-flex;
     align-items: center;
-    font-size: 1rem;
+    font-size: 0.9375rem;
     font-weight: 560;
     min-height: 2.75rem;
     margin-top: 1rem;
@@ -121,17 +121,17 @@ const linkAttrs = externalLinkAttrs(href, Astro.site ?? Astro.url);
     pointer-events: none;
   }
   .wide {
-    --pad: clamp(1.5rem, 4vw, 4.6rem);
+    --pad: clamp(var(--fib-21), 4vw, var(--fib-55));
   }
-  .wide .poster-content { width: 46%; min-height: 39cqw; padding-bottom: var(--pad); }
+  .wide .poster-content { width: 46%; min-height: 38.2cqw; padding-bottom: var(--pad); }
   .wide .poster-name {
-    font-size: clamp(3.35rem, 7.7cqw, 7.5rem);
+    font-size: clamp(var(--fib-34), 5.8cqw, var(--fib-89));
     margin-block: 3.5cqw 0.4cqw;
     line-height: 0.91;
     max-width: 6.1em;
   }
   .wide p {
-    font-size: clamp(1.125rem, 1.74cqw, 1.5rem);
+    font-size: clamp(0.9375rem, 1.45cqw, var(--fib-21));
     max-width: 30ch;
     margin-bottom: 1.5cqw;
   }
@@ -141,13 +141,13 @@ const linkAttrs = externalLinkAttrs(href, Astro.site ?? Astro.url);
     display: block;
     top: 0;
     right: 0;
-    width: 60%;
+    width: 61.8%;
     height: 100%;
     padding: 0;
   }
-  .loon .poster-name img { width: 29cqw; height: auto; }
-  .sales .poster-name { font-size: clamp(3.625rem, 15cqw, 6.25rem); }
-  .mcp .poster-name { font-size: clamp(2.65rem, 11.6cqw, 4.75rem); }
+  .loon .poster-name img { width: 23.6cqw; height: auto; }
+  .sales .poster-name { font-size: clamp(2.75rem, 12cqw, 4.75rem); }
+  .mcp .poster-name { font-size: clamp(var(--fib-34), 9.5cqw, 3.75rem); }
   /* Les dessins de posa et du serveur MCP débordent sur les bords, comme une affiche. */
   :is(.mcp, .sales) .artwork { padding: 0 0 1.6rem; margin-top: 0.5rem; }
   .payfit .poster-name img { width: 3.2em; max-width: 100%; height: auto; }
@@ -162,7 +162,7 @@ const linkAttrs = externalLinkAttrs(href, Astro.site ?? Astro.url);
 
   @media (max-width: 51.99rem) {
     .poster {
-      --pad: clamp(min(1.5rem, 8.5cqw), 6.8cqw, 2.5rem);
+      --pad: clamp(min(var(--fib-21), 8.5cqw), 6cqw, var(--fib-34));
     }
     .wide .poster-content {
       width: 100%;
@@ -172,12 +172,12 @@ const linkAttrs = externalLinkAttrs(href, Astro.site ?? Astro.url);
       gap: 0 1rem;
     }
     .wide .meta { order: -2; width: auto; flex: 1 0 auto; max-width: 100%; }
-    .wide .poster-name { font-size: 15.4cqw; margin-block: 1.5rem 0.3rem; }
-    .loon .poster-name img { width: 66cqw; }
+    .wide .poster-name { font-size: clamp(var(--fib-34), 10cqw, var(--fib-55)); margin-block: var(--fib-21) 0.3rem; }
+    .loon .poster-name img { width: 50cqw; }
     .wide .artwork {
       position: relative;
       width: 100%;
-      height: 63cqw;
+      height: 61.8cqw;
       margin-top: 1.5rem;
     }
     .wide .poster-link {
@@ -189,7 +189,7 @@ const linkAttrs = externalLinkAttrs(href, Astro.site ?? Astro.url);
     }
     .wide p { max-width: 28ch; }
     .agents .artwork { padding-top: 2.25rem; }
-    .agents .poster-name { font-size: 12.85cqw; }
+    .agents .poster-name { font-size: clamp(var(--fib-34), 10cqw, var(--fib-55)); }
     .payfit .artwork { padding-block: 2rem; }
   }
   @container (max-width: 17rem) {

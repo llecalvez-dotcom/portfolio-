@@ -56,10 +56,12 @@ function attraper(e) {
     if (!(tient = saison.attraper())) return;
     e.preventDefault();
     racine.classList.add('saison-tient');
-    // L'objet peut être au-dessus d'un lien : le lancer ne doit pas l'ouvrir
+    const { clientX: x0, clientY: y0 } = e;
+    // L'objet peut être au-dessus d'un lien : le lancer ne doit pas l'ouvrir, un simple clic si
     const stop = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
     window.addEventListener('click', stop, { capture: true, once: true });
-    window.addEventListener('pointerup', () => {
+    window.addEventListener('pointerup', (ev) => {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) window.removeEventListener('click', stop, { capture: true });
         const vieux = performance.now() - souris.t > 90;
         saison.lacher(vieux ? 0 : souris.vx, vieux ? 0 : souris.vy);
         tient = false;

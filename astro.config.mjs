@@ -7,10 +7,14 @@ import { loadEnv } from 'vite';
 const { SITE_URL } = loadEnv(process.env.NODE_ENV ?? 'development', process.cwd(), 'SITE_');
 
 export default defineConfig({
-  site: SITE_URL || 'http://127.0.0.1:4321',
+  // L'adresse publique : canonique, sitemap, partage. SITE_URL la remplace si le domaine change.
+  site: SITE_URL || 'https://leonlecalvez.vercel.app',
   output: 'static',
   trailingSlash: 'always',
-  integrations: [react(), sitemap()],
+  integrations: [react(), sitemap({
+    // Ces adresses montrent l'accueil (sections.ts) : seule la sienne est à indexer.
+    filter: (page) => !['/parcours/', '/projets/', '/autres-projets/', '/contact/'].includes(new URL(page).pathname),
+  })],
   devToolbar: { enabled: false },
   server: { host: '127.0.0.1', port: 4321 },
   vite: {

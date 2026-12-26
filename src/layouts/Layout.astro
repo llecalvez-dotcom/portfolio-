@@ -2,25 +2,41 @@
 import SiteHeader from '../components/SiteHeader.astro';
 import Contact from '../components/Contact.astro';
 import { profile } from '../config';
+import type { SectionId } from '../sections';
 import '../styles/global.css';
 import latinFont from '@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2?url';
 
 interface Props {
   title: string;
   description: string;
+  /** Sur l'accueil : la section à montrer en premier. */
+  section?: SectionId;
+  /** Données structurées propres à la page. */
+  schema?: object[];
+  index?: boolean;
 }
 
-const { title, description } = Astro.props;
-const canonical = new URL(Astro.url.pathname, Astro.site);
+const { title, description, section, schema = [], index = true } = Astro.props;
+const home = section !== undefined;
+// Les adresses des sections montrent toutes l'accueil : les moteurs n'en retiennent qu'une.
+const canonical = new URL(home ? '/' : Astro.url.pathname, Astro.site);
+const image = new URL('/partage.png', Astro.site);
+const root = new URL('/', Astro.site).href;
 const person = {
-  '@context': 'https://schema.org',
   '@type': 'Person',
+  '@id': `${root}#leon`,
   name: profile.name,
-  url: Astro.site?.href,
+  url: root,
+  description: 'Étudiant en data et IA à Eugenia School et freelance, en recherche d’une alternance en Applied AI Engineering.',
   email: `mailto:${profile.email}`,
   affiliation: { '@type': 'EducationalOrganization', name: 'Eugenia School' },
+  knowsAbout: ['Agents IA', 'Automatisation', 'n8n', 'Serveurs MCP', 'Python', 'Data', 'Développement web'],
+  worksFor: { '@type': 'Organization', name: 'Loon', url: profile.loon },
   sameAs: [profile.links.GitHub, profile.links.LinkedIn].filter(Boolean),
 };
+const website = { '@type': 'WebSite', '@id': `${root}#site`, url: root, name: profile.name, inLanguage: 'fr', publisher: { '@id': person['@id'] } };
+const profilePage = { '@type': 'ProfilePage', url: root, name: title, inLanguage: 'fr', isPartOf: { '@id': website['@id'] }, mainEntity: { '@id': person['@id'] } };
+const graph = { '@context': 'https://schema.org', '@graph': [person, website, ...(home ? [profilePage] : []), ...schema] };
 ---
 
 <!doctype html>
@@ -47,15 +63,23 @@ const person = {
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href="/ll.svg" />
     <link rel="preload" href={latinFont} as="font" type="font/woff2" crossorigin="anonymous" />
-    <link rel="canonical" href={canonical} />
-    <link rel="alternate" hreflang="fr" href={canonical} />
-    <meta property="og:type" content="website" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    {index
+      ? <><link rel="canonical" href={canonical} /><meta name="robots" content="max-image-preview:large" /></>
+      : <meta name="robots" content="noindex" />}
+    <meta name="author" content={profile.name} />
+    <meta property="og:type" content={home ? 'profile' : 'article'} />
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:site_name" content={profile.name} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <script type="application/ld+json" set:html={JSON.stringify(person)} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Léon Le Calvez, alternance en Applied AI Engineering" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json" set:html={JSON.stringify(graph)} />
   </head>
   <body>
     <a href="#contenu" class="skip-link">Aller au contenu</a>
@@ -63,7 +87,21 @@ const person = {
     <main id="contenu" class="wrap" tabindex="-1">
       <slot />
     </main>
-    <Contact full={Astro.url.pathname === '/'} />
+    <Contact full={home} />
+    {home && section !== 'haut' && (
+      <script is:inline define:vars={{ section }}>
+        // Avant le premier affichage ; au retour et au rechargement, le navigateur retrouve seul la position.
+        (function () {
+          var entry = performance.getEntriesByType('navigation')[0];
+          if (entry && entry.type !== 'navigate') return;
+          document.getElementById(section).scrollIntoView({ behavior: 'instant' });
+        })();
+      </script>
+    )}
+    <script>
+      import { startSectionNav } from '../components/sectionNav';
+      startSectionNav();
+    </script>
     <script>
       // Décor de saison : chargé une fois la page affichée et au calme.
       const decorate = () => { import('../saisons/index.js').catch(() => { /* décor facultatif */ }); };

@@ -1,0 +1,14 @@
+---
+/** /parcours/, /projets/, /autres-projets/, /contact/ : l'accueil, ouvert à la bonne section. */
+import Home from '../components/Home.astro';
+import { sections, type SectionId } from '../sections';
+
+export function getStaticPaths() {
+  return sections.filter(({ id }) => id !== 'haut').map(({ id, path }) => ({
+    params: { section: path.replaceAll('/', '') },
+    props: { id },
+  }));
+}
+interface Props { id: SectionId; }
+---
+<Home section={Astro.props.id} />

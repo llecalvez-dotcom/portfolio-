@@ -1,0 +1,15 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { sectionPath } from '../sections';
+---
+<Layout title="Page introuvable — Léon Le Calvez" description="Cette page n’existe pas ou a changé d’adresse." index={false}>
+  <div class="lost">
+    <h1 class="heading">Page introuvable</h1>
+    <p>Cette page n’existe pas, ou a changé d’adresse.</p>
+    <p><a class="text-link" href="/">Revenir à l’accueil</a></p>
+    <p><a class="text-link" href={sectionPath('projets')}>Voir les projets</a></p>
+  </div>
+</Layout>
+<style>
+  .lost { display: grid; align-content: center; gap: var(--fib-13); min-height: 55svh; padding-block: var(--fib-55); }
+</style>

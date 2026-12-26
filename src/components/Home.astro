@@ -11,6 +11,11 @@ import eugeniaMark from '../assets/logos/eugenia.svg?raw';
 import kpmgMark from '../assets/logos/kpmg.svg?raw';
 import { hasPage, projectPath, projectsFor, slugOf } from '../projects';
 import { logos } from '../logos';
+import { sectionPath, sections, type SectionId } from '../sections';
+
+interface Props { section: SectionId; }
+const { section } = Astro.props;
+const { title: pageTitle } = sections.find(({ id }) => id === section)!;
 
 const projects = await projectsFor('fr');
 const featured = projects.filter(({ data }) => data.poster);
@@ -55,13 +60,14 @@ const cited = (slug: string) => {
   const project = projects.find(p => slugOf(p) === slug);
   if (!project) throw new Error(`Projet inconnu dans le parcours : ${slug}`);
   const { title, link, poster } = project.data;
-  return { title, logo: logos[slug], href: hasPage(project) ? projectPath(project) : poster ? `#${slug}` : link?.url };
+  return { title, logo: logos[slug], href: hasPage(project) ? projectPath(project) : poster ? sectionPath('projets') : link?.url, poster: !hasPage(project) && poster ? slug : undefined };
 };
 ---
 
 <Layout
-  title="Léon Le Calvez — Alternance en Applied AI Engineering"
-  description="Étudiant à Eugenia School et freelance depuis 2 ans, je cherche une alternance en Applied AI Engineering. Découvrez mes projets et mon parcours."
+  title={pageTitle}
+  description="Étudiant à Eugenia School et freelance, Léon Le Calvez cherche une alternance en IA (Applied AI Engineering). Agents IA, automatisation, data et web."
+  section={section}
 >
   <div class="intro" data-hero data-icons="projets">
     <script is:inline>
@@ -70,7 +76,7 @@ const cited = (slug: string) => {
         var entry = performance.getEntriesByType('navigation')[0];
         var type = entry ? entry.type : 'navigate';
         var internal = document.referrer.indexOf(location.origin + '/') === 0;
-        if (matchMedia('(prefers-reduced-motion: reduce)').matches || location.hash) return;
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches || location.hash || location.pathname !== '/') return;
         if (type === 'back_forward' || (type === 'navigate' && internal)) return;
         hero.dataset.intro = 'pending';
         // Si l'animation ne démarre pas, les textes s'affichent quand même.
@@ -87,8 +93,8 @@ const cited = (slug: string) => {
     <div class="side pitch">
       <p>Étudiant à Eugenia School et freelance depuis 2 ans, je cherche une <strong>alternance en <span lang="en">Applied AI Engineering</span></strong> pour la prochaine année scolaire.</p>
       <div class="actions flex flex-wrap gap-3">
-        <a href="#projets" data-agent-icons="projets" data-saison="carte">Voir les projets</a>
-        <a href="#contact" data-agent-icons="contact" data-agent-card data-saison="carte" aria-haspopup="dialog">Me contacter</a>
+        <a href={sectionPath('projets')} data-agent-icons="projets" data-saison="carte">Voir les projets</a>
+        <a href={sectionPath('contact')} data-agent-icons="contact" data-agent-card data-saison="carte" aria-haspopup="dialog">Me contacter</a>
       </div>
     </div>
   </div>
@@ -104,8 +110,8 @@ const cited = (slug: string) => {
             {description && <p class="text-muted"><BrandText text={description} /></p>}
             {work && (
               <ul class="work">
-                {work.map(cited).map(({ title, logo, href }) =>
-                  <li><a href={href} {...externalLinkAttrs(href, Astro.site ?? Astro.url)}>{logo ? <img class:list={['logo', { mono: logo.mono }]} src={logo.src} style={`--logo-scale:${logo.scale ?? 1}`} width={logo.width} height={logo.height} alt={title} /> : <BrandText text={title} />}</a></li>
+                {work.map(cited).map(({ title, logo, href, poster }) =>
+                  <li><a href={href} data-poster={poster} {...externalLinkAttrs(href, Astro.site ?? Astro.url)}>{logo ? <img class:list={['logo', { mono: logo.mono }]} src={logo.src} style={`--logo-scale:${logo.scale ?? 1}`} width={logo.width} height={logo.height} alt={title} /> : <BrandText text={title} />}</a></li>
                 )}
               </ul>
             )}
@@ -113,13 +119,16 @@ const cited = (slug: string) => {
         </li>
       )}
     </ul>
-    <dl class="skills">
-      {skills.map(({ name, description }) => <div><dt>{name}</dt><dd>{description}</dd></div>)}
-    </dl>
+    <div class="skills">
+      <h3>Compétences</h3>
+      <dl>
+        {skills.map(({ name, description }) => <div><dt>{name}</dt><dd>{description}</dd></div>)}
+      </dl>
+    </div>
   </section>
 
   <section id="projets" aria-labelledby="phares">
-    <h2 class="sr-only" id="phares">Projets phares</h2>
+    <h2 class="heading" id="phares">Projets phares</h2>
     <div class="wall">
       {featured.map(project => <Poster project={project} />)}
     </div>
@@ -135,15 +144,12 @@ const cited = (slug: string) => {
   /* Chaque section occupe au moins un écran et s'arrête exactement en haut. */
   :global(:root:has(.intro)) { scroll-padding-block-start: 0; }
   .intro {
-    --pad: clamp(1.25rem, min(4vw, 3.5svh), 4.6rem);
     position: relative;
     isolation: isolate;
     display: flex;
     flex-direction: column;
-    justify-content: center;
     min-height: calc(100svh - var(--header-height));
-    padding-block: var(--pad);
-    text-align: center;
+    padding-block: var(--fib-13) var(--fib-21);
   }
   /* La hero se fond dans la page : pas de filet sous l'en-tête. */
   :global(body:has(.intro) .masthead) { border-color: transparent; }
@@ -157,38 +163,37 @@ const cited = (slug: string) => {
   /* Les billes volent au-dessus de la carte et des textes, sans gêner les clics. */
   .intro:is([data-card], [data-travel]) .figure { z-index: 3; pointer-events: none; }
   /* La figure prend la hauteur que les textes lui laissent. */
-  .stage { position: relative; flex: 1 0 clamp(13rem, 34svh, 24rem); display: grid; max-height: 44rem; }
+  .stage { position: relative; flex: 1 0 clamp(13rem, 34svh, 24rem); display: grid; margin-block: var(--fib-13); }
   .figure {
     position: relative;
     /* D'un bord à l'autre de la fenêtre, en s'effaçant en haut et en bas. */
     margin-inline: calc(50% - 50vw);
-    mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent);
+    mask-image: linear-gradient(transparent, #000 3%, #000 97%, transparent);
   }
   h1 {
-    font-size: clamp(2.75rem, 7.24vw, 4.75rem);
-    line-height: 1;
+    font-size: clamp(1.625rem, 9vw, var(--fib-55));
+    line-height: 1.05;
     letter-spacing: -0.041em;
     font-weight: 700;
     text-wrap: balance;
   }
   h1 span { display: block; }
   .pitch p {
-    max-width: 46ch;
-    margin-inline: auto;
+    max-width: 42ch;
     color: var(--color-muted);
     text-wrap: balance;
   }
   .pitch strong { color: var(--color-ink); }
-  .actions { margin-top: clamp(1.5rem, 2.6vw, 2.5rem); justify-content: center; }
+  .actions { margin-top: var(--fib-21); }
   .actions a {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 3.15rem;
-    padding-inline: clamp(1.15rem, 1.9vw, 2rem);
+    min-height: 2.875rem;
+    padding-inline: var(--fib-21);
     border: 1px solid var(--color-ink);
     border-radius: 2rem;
-    font-size: 1rem;
+    font-size: 0.9375rem;
     font-weight: 580;
     letter-spacing: -0.025em;
     transition: color 160ms ease, background-color 160ms ease;
@@ -201,49 +206,50 @@ const cited = (slug: string) => {
     background: var(--color-ink);
     color: var(--color-paper);
   }
-  /* La figure occupe le centre ; ses épaules font 0,71 fois la hauteur du bloc. */
-  @media (min-width: 68rem) {
+  /* Le texte sur 8 colonnes, les logos sur les 13 autres : la coupe d'or. Aussi pour un téléphone tenu couché. */
+  @media (min-width: 68rem), (min-width: 40rem) and (max-height: 34rem) {
     .intro {
-      --height: clamp(32rem, min(100svh - var(--header-height), 48vw), 52rem);
       display: grid;
-      grid-template-columns: minmax(0, 1fr) calc(var(--height) * 0.78) minmax(0, 1fr);
-      align-items: center;
-      min-height: max(var(--height), 100svh - var(--header-height));
-      padding-block: 0;
-      text-align: left;
+      grid-template: 1fr auto auto 1fr / var(--columns);
+      gap: 0 var(--poster-gap);
+      padding-block: 0 var(--fib-21);
     }
-    .stage { position: static; display: block; }
-    .figure { position: absolute; inset: calc(50% - var(--height) / 2) calc(50% - 50vw); margin: 0; }
+    h1 { grid-area: 2 / 1 / auto / span 8; margin-bottom: var(--fib-21); margin-left: -0.028em; font-size: clamp(1.625rem, 3.3vw, var(--fib-55)); }
+    .pitch { grid-area: 3 / 1 / auto / span 8; }
+    .stage { grid-area: 1 / 9 / -1 / -1; margin: 0; }
+    /* Les billes ont toute la fenêtre ; l'anneau, lui, tient dans ses colonnes. */
+    .figure { position: absolute; inset: 0 calc(var(--edge) * -1) 0 calc(var(--edge) - 100vw + 100%); margin: 0; --edge: max(var(--gutter), (100vw - 94rem) / 2); }
+    .figure :global(.agent-place) { inset: 0 var(--edge) 0 auto; width: calc((min(94rem, 100vw - var(--gutter) * 2) + var(--poster-gap)) * 13 / 21 - var(--poster-gap)); padding: 0 5%; }
     .side { transition: opacity 900ms ease 350ms, translate 900ms cubic-bezier(0.2, 0.65, 0.25, 1) 350ms; }
-    h1 { font-size: clamp(2.6rem, 4vw, 4.1rem); margin-left: -0.028em; }
-    .pitch { grid-column: 3; justify-self: end; }
-    .pitch p { margin: 0; max-width: 34ch; }
-    .actions { justify-content: start; }
-    .actions a { padding-inline: 1.25rem; }
     .intro[data-intro] .side { opacity: 0; translate: 0 1rem; pointer-events: none; transition: none; }
+  }
+  /* Les deux boutons tiennent sur une ligne, même sur le plus petit téléphone. */
+  @media (max-width: 22.5rem), (min-width: 40rem) and (max-height: 34rem) {
+    .actions { gap: var(--fib-8); }
+    .actions a { padding-inline: var(--fib-13); font-size: 0.875rem; }
   }
   .wall {
     display: grid;
     gap: var(--poster-gap);
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-columns: var(--columns);
   }
   .wall > :global(article:nth-child(4n + 3)),
-  .wall > :global(article:nth-child(4n + 6)) { grid-column: span 7; }
+  .wall > :global(article:nth-child(4n + 6)) { grid-column: span 13; }
   .wall > :global(article:nth-child(4n + 4)),
-  .wall > :global(article:nth-child(4n + 5)) { grid-column: span 5; }
+  .wall > :global(article:nth-child(4n + 5)) { grid-column: span 8; }
   .wall > :global(article:nth-child(-n + 2)),
   .wall > :global(article:nth-child(odd):last-child) { grid-column: 1 / -1; }
-  #projets { padding-top: 1.25rem; }
+  #projets { padding-top: var(--fib-21); }
   .section {
     display: flex;
     flex-direction: column;
     justify-content: center;
     min-height: 100svh;
-    padding-block: clamp(2rem, 6svh, 5rem);
+    padding-block: clamp(var(--fib-34), 6svh, var(--fib-89));
   }
-  .heading { margin-bottom: clamp(1.5rem, 3.2vw, 3.5rem); }
-  #parcours .heading { margin-bottom: clamp(1.25rem, 3svh, 2.5rem); }
-  #parcours .index-row { padding-block: clamp(1rem, 2.2svh, 1.75rem); }
+  .heading { margin-bottom: clamp(var(--fib-21), 3.2vw, var(--fib-55)); }
+  #parcours .heading { margin-bottom: clamp(var(--fib-21), 3svh, var(--fib-34)); }
+  #parcours .index-row { padding-block: clamp(var(--fib-13), 2.2svh, var(--fib-21)); }
   .work { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
   .work a {
     display: inline-flex;
@@ -252,32 +258,37 @@ const cited = (slug: string) => {
     padding-inline: 0.85rem;
     border: 1px solid var(--color-rule);
     border-radius: 2rem;
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
     font-weight: 540;
     transition: border-color 160ms ease;
   }
+  @media (pointer: coarse) { .work a { min-height: 2.5rem; } }
   .work a:is(:hover, :focus-visible) { border-color: var(--color-ink); }
   /* Toutes les lignes du parcours à la hauteur de la plus haute. */
   @media (min-width: 58rem) { .experience { display: grid; grid-auto-rows: 1fr; } }
   .work .logo { display: block; height: calc(0.95em * var(--logo-scale, 1)); width: auto; }
+  /* Alignées sur le texte du parcours, puis sur la 13e colonne. */
   .skills {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1.5rem var(--poster-gap);
-    margin-top: clamp(1.75rem, 4svh, 3rem);
+    grid-template-columns: var(--columns);
+    gap: var(--fib-13) var(--poster-gap);
+    margin-top: clamp(var(--fib-21), 4svh, var(--fib-34));
   }
-  .skills dt { font-size: 1.1875rem; font-weight: 620; letter-spacing: -0.03em; }
-  .skills dd { margin-top: 0.25rem; max-width: 34ch; color: var(--color-muted); font-size: 1rem; line-height: 1.45; }
+  .skills h3 { grid-column: span 8; font-size: clamp(1.1875rem, 1.5vw, 1.5rem); font-weight: 600; letter-spacing: -0.045em; line-height: 1.15; }
+  .skills dl { grid-column: span 13; display: grid; grid-template-columns: subgrid; gap: var(--fib-21) var(--poster-gap); }
+  .skills dl > :nth-child(odd) { grid-column: span 5; }
+  .skills dl > :nth-child(even) { grid-column: span 8; }
+  .skills dt { font-size: 1.0625rem; font-weight: 620; letter-spacing: -0.03em; }
+  .skills dd { margin-top: 0.25rem; max-width: 38ch; color: var(--color-muted); font-size: 0.9375rem; line-height: 1.45; }
+  @media (max-width: 57.99rem) {
+    .skills dl { display: flex; flex-direction: column; }
+  }
   @media (max-width: 51.99rem) {
-    .skills { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
     .wall { display: flex; flex-direction: column; }
   }
   @media (max-width: 39.99rem) {
-    h1 { font-size: clamp(2.625rem, 11.85vw, 3.35rem); line-height: 1.04; letter-spacing: -0.044em; }
-    h1 span { display: inline; }
-    .actions a { font-size: 0.9375rem; min-height: 3rem; }
-  }
-  @media (max-width: 30rem) {
-    .actions a { flex: auto; }
+    .skills { display: block; }
+    .skills h3 { margin-bottom: var(--fib-21); }
+    .actions a { flex: 1 1 auto; }
   }
 </style>

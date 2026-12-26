@@ -18,8 +18,17 @@ interface Props { project: Project; next: Project; }
 const { project, next } = Astro.props;
 const { title, label, study, summary, slides, poster } = project.data;
 const deck = `/presentations/${slugOf(project)}`;
+const at = (path: string) => new URL(path, Astro.site).href;
+const url = at(projectPath(project));
+const schema = [
+  { '@type': 'CreativeWork', '@id': `${url}#projet`, url, name: title, description: summary, inLanguage: 'fr', author: { '@id': `${at('/')}#leon` } },
+  { '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Accueil', item: at('/') },
+    { '@type': 'ListItem', position: 2, name: title, item: url },
+  ] },
+];
 ---
-<Layout title={`${title} — ${label} | Léon Le Calvez`} description={`${title}. ${label}. ${summary}`}>
+<Layout title={`${title} — ${label} | Léon Le Calvez`} description={summary} schema={schema}>
   <article>
     {poster ? <Poster project={project} header /> : (
       <header class="plain">
@@ -56,27 +65,29 @@ const deck = `/presentations/${slugOf(project)}`;
 </Layout>
 
 <style>
-  article { padding-top: clamp(1.5rem, 3.4vw, 3.75rem); }
+  article { padding-top: clamp(var(--fib-21), 3.4vw, var(--fib-55)); }
   section {
     display: grid;
-    grid-template-columns: 4fr 8fr;
+    grid-template-columns: var(--columns);
     gap: var(--poster-gap);
-    padding-block: clamp(3rem, 5.2vw, 5.5rem);
+    padding-block: clamp(var(--fib-34), 5.2vw, var(--fib-89));
   }
+  section > h2 { grid-column: span 8; }
+  .copy { grid-column: span 13; }
   section + section { border-top: 1px solid var(--color-rule); }
   h2 {
-    font-size: clamp(2.25rem, 3.55vw, 4rem);
+    font-size: clamp(1.625rem, 2.6vw, 2.5rem);
     line-height: 1.06;
     font-weight: 660;
     letter-spacing: -0.046em;
   }
   .copy { max-width: 64ch; }
   .plain p { margin-top: 1rem; }
-  section.deck { grid-template-columns: 1fr; gap: 2rem; }
+  section.deck { grid-template-columns: 1fr; gap: var(--fib-21); }
   .deck-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; }
   p + p { margin-top: 1rem; }
   section:first-of-type p:first-child {
-    font-size: clamp(1.4rem, 2vw, 2.1rem);
+    font-size: clamp(1.125rem, 1.6vw, 1.5rem);
     line-height: 1.25;
     font-weight: 535;
     letter-spacing: -0.042em;
@@ -89,19 +100,19 @@ const deck = `/presentations/${slugOf(project)}`;
     gap: 1rem;
     background: var(--paper);
     color: var(--print);
-    padding: clamp(1.75rem, 4.3vw, 4.5rem);
+    padding: clamp(var(--fib-21), 4vw, var(--fib-55));
     font-weight: 535;
     font-size: 1rem;
     outline-color: var(--color-ink);
   }
   .next strong {
-    font-size: clamp(2.75rem, 5.8vw, 6rem);
+    font-size: clamp(var(--fib-34), 4.2vw, var(--fib-55));
     line-height: 1.04;
     font-weight: 660;
     letter-spacing: -0.046em;
   }
   @media (max-width: 48rem) {
-    section { grid-template-columns: 1fr; gap: 1.25rem; }
+    section { display: flex; flex-direction: column; gap: var(--fib-21); }
     .next { flex-direction: column; align-items: start; font-size: 0.9375rem; }
   }
 </style>

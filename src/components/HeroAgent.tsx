@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { ParticleAgent, type ParticleAgentHandle, type ParticleIcon } from '@/components/ui/particle-agent';
 import SectionDock, { type SectionDockHandle, isDestination } from './SectionDock';
 import { monogram, orbitIcons } from './orbitIcons';
+import { focusSection, goToSection, linkedSection, nameSection } from './sectionNav';
 
 const GREETING = ['Bonjour'];
 /** Les séries d'icônes des boutons, préparées à l'avance pour que le survol soit immédiat. */
@@ -153,9 +154,9 @@ export default function HeroAgent() {
       figure.current?.reform();
     }, { signal });
 
-    const goTo = (hash: string) => {
-      const section = document.getElementById(hash)!;
-      const destination = dock.current?.destination(hash);
+    const goTo = (id: 'projets' | 'parcours' | 'contact') => {
+      const section = document.getElementById(id)!;
+      const destination = dock.current?.destination(id);
       const root = document.documentElement;
       const from = window.scrollY;
       const margin = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
@@ -177,31 +178,36 @@ export default function HeroAgent() {
           window.scrollTo({ top: from + (to - from) * eased, behavior: 'instant' });
           if (t < 1) return;
           reached = true;
-          // La navigation native met à jour l'adresse et le point de départ du clavier.
-          location.hash = hash;
+          focusSection(id);
         },
         onDone() {
           trip.abort();
           delete hero.dataset.travel;
+          // Trajet coupé avant l'arrivée (fenêtre redimensionnée) : le lien mène quand même à sa section.
+          if (!reached) section.scrollIntoView();
         },
       });
       if (!started) {
-        location.hash = hash;
+        goToSection(id);
         return;
       }
       delete hero.dataset.card;
-      hero.dataset.travel = hash;
-      // Le visiteur reprend la main : on n'insiste pas.
+      hero.dataset.travel = id;
+      // Avant de défiler : le bouton Retour doit ramener ici, pas à la section.
+      nameSection(id, 'push');
+      // Une fois la section atteinte, le visiteur reprend la main : on n'insiste pas. Avant, non :
+      // l'inertie d'un trackpad ou un doigt qui glisse à peine annulerait le clic.
       for (const type of ['wheel', 'touchmove', 'keydown']) {
-        window.addEventListener(type, () => figure.current?.endTravel(), { signal: trip.signal, passive: true });
+        window.addEventListener(type, () => { if (reached) figure.current?.endTravel(); }, { signal: trip.signal, passive: true });
       }
     };
 
     document.addEventListener('click', (event) => {
       if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href*="#"]') : null;
-      const hash = link?.hash.slice(1) ?? '';
-      if (!link || link.closest('.section-dock') || link.pathname !== location.pathname || !isDestination(hash)) return;
+      const found = linkedSection(event.target);
+      if (!found) return;
+      const { link, section: { id } } = found;
+      if (link.closest('.section-dock') || link.dataset.poster || !isDestination(id)) return;
       if ('travel' in hero.dataset) return event.preventDefault();
       if (card && link === opener) {
         event.preventDefault();
@@ -217,7 +223,7 @@ export default function HeroAgent() {
       event.preventDefault();
       endGreeting();
       // Une image plus tard : le menu mobile s'est refermé, les mesures sont justes.
-      requestAnimationFrame(() => goTo(hash));
+      requestAnimationFrame(() => goTo(id));
     }, { signal });
 
     return () => controller.abort();
